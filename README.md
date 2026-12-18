@@ -1,14 +1,16 @@
 # Backstory
 
-**Your Python script crashed on a wrong value. Backstory shows you where that value came from.**
+**Your Python script crashed, or gave a wrong answer. Backstory shows you where the bad value came from.**
 
 Code Olympics Winter 2026, **Sprint** lane: 300 counted lines, Python standard library only.
 
-Live demo: (link)
+Live demo: [a crash](link) and [a wrong total without a crash](link)
 
 ## Try it
 
 You need Python 3.11 or newer. There is nothing to install. Tested on Python 3.11 and 3.12 (Windows) and 3.14 (Linux).
+
+### A crash
 
 ```
 python backstory.py tests/trip_test.py
@@ -23,7 +25,27 @@ The traceback blames line 42, `return limit - spent`. Nothing is wrong there. Th
 3. `parse_amount()` gave back `None`, because it ended at `if digits:` without a `return`
 4. `digits` is `''`, because the `budget` setting is empty
 
-For your own script: `python backstory.py your_script.py its arguments`
+### A wrong answer without a crash
+
+```
+python backstory.py tests/cart_test.py
+```
+
+Ravi bought one cake for 80, and the script says that he pays 100. There is no error and no traceback. The page starts
+at the end of the script:
+
+1. `ravi_pays` is 100, and the line used `ravi = [('tea', 20), ('cake', 80)]`. Ravi never bought tea. Click that value.
+2. It came from `add_item()`, which changed its `cart` on line 5. Before that line, `cart` was already `[('tea', 20)]`.
+   Click that one too.
+3. The same line 5 put the tea there, with `name = 'tea'`. That was Asha's tea.
+
+So both customers share one cart. The cause is the default value `cart=[]`, which Python creates only once.
+
+### Your own script
+
+```
+python backstory.py your_script.py its arguments
+```
 
 On the page:
 
@@ -77,8 +99,9 @@ Main decisions:
 
 - It records one file. Calls into other modules count as part of the line that made them.
 - It records only the main thread.
-- It is slow. A loop-heavy script took 2.65 seconds instead of 0.05, about 50 times longer. The sample took 0.10 instead
-  of 0.05 seconds. (Windows 11, Python 3.12, median of 5 runs.)
+- It is slow. A script with many loops (120,000 steps) took 1.32 seconds instead of 0.04, about 30 times longer. More
+  variables make it slower still. The first sample took 0.09 instead of 0.05 seconds. (Windows 11, Python 3.12, median
+  of 5 runs.)
 - It stops a script after 1,000,000 steps, which took about 8 seconds for a small endless loop. A bare `except:` in the
   script can catch that stop. One endless line, such as an endless comprehension, is a single step: press Ctrl+C.
 - It notices changes by comparing text. A change inside the hidden part of a shortened value (marked with `…`) goes
@@ -110,7 +133,8 @@ documents. I chose the lane and the idea.
 ## About the line count
 
 `sprint_count.py` is the organisers' counter, unchanged. The files in `tests/` are free under the rules.
-`tests/trip_test.py` is the sample above: 40 lines that the tests run as input, and no part of the tool. The tests are
-named `*_test` because on Windows the counter does not recognise a `tests/` folder by itself.
+`tests/trip_test.py` (40 lines) and `tests/cart_test.py` (12 lines) are the samples above. The tests run them as
+input, and they are no part of the tool. They are named `*_test` because on Windows the counter does not recognise a
+`tests/` folder by itself.
 
-The live demo is on the `gh-pages` branch. It is the unedited output of the command at the top.
+The live demo is on the `gh-pages` branch. Both pages are the unedited output of the commands at the top.

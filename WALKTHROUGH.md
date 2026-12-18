@@ -20,12 +20,24 @@ Run `python backstory.py tests/trip_test.py`, open the page and read along.
 6. The setting was filled on line 22, in place: `settings[key.strip()] = value`. Backstory stops here and lists what the
    line used. Click `value = ''`, and you are at the empty setting.
 
+## A second value, without a crash
+
+Run `python backstory.py tests/cart_test.py`. The script finishes, but Ravi pays 100 for a cake of 80.
+
+1. The page opens at the last step, because there is no crash to open at. It starts with `ravi_pays`.
+2. The line that set it also used `ravi`, and that list holds tea. Click it.
+3. The list came from `add_item()`, and inside, `cart` *changed in place* on line 5. No line says `cart = ...` there, so the
+   recorder found this by comparing the text of `cart` before and after the line.
+4. Before the line, `cart` was already `[('tea', 20)]`. Click that, and you see the call for Asha's tea. Both calls used
+   the same list: the default value `cart=[]` is created once, when Python reads the `def` line.
+
 ## The files
 
 ### `causes.py`: what does a line read and write?
 
 It turns the source code into a tree with Python's `ast` module. It never runs anything.
 
+- `only` picks the nodes of one kind from a list. `name_of` gives `price` for both `price` and `item.price`.
 - `own_nodes` collects the parts of one statement. For an `if` or `for` it takes only the header, not the body.
 - `Statement` stores the facts about one statement: the names it reads, the names it writes, whether it is a `return`.
 - `statements_by_line` makes a table from line number to statement. Two statements on one line are marked `shared`.
@@ -40,7 +52,7 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 - `on_call` starts a record for a function call and works out where its arguments came from.
 - `on_line` adds a step *before* each line runs. So what a line did becomes visible at the next step.
 - `on_exception` remembers where the latest exception first appeared. The page opens there.
-- `on_return` hands the result to the calling line, as `parse_amount() at step 29`.
+- `on_return` hands the result to the calling line, as `parse_amount() at step 26`.
 - `observe` compares each variable with its last known text. If the finished line writes that name, the line is the
   origin. If not, `unexplained` decides: an argument, a closure, or a change in place.
 
@@ -56,6 +68,7 @@ is JSON. Every `<` in it is escaped, so a script that contains `</script>` canno
 
 ### `page.js`: show
 
+- `make` creates one element of the page. `valueButton` makes a value that you can click.
 - `explain` answers "why?" for one value: the step it came from, what that line read, and the next value to follow.
 - `showChain` repeats `explain` until there is no single next value.
 - `show` draws one step.
