@@ -263,6 +263,12 @@ class Why(Case):
         chain = self.chain(source, "ravi")
         self.assertTrue(chain[-1]["rest"][0].startswith("5: cart.append("))
         self.assertIn("cart = [('tea', 20)]", chain[-1]["rest"])
+        # Before that line, the cart came with a call that passes none, so it must be the default.
+        data = self.record(source)
+        before = [step for step in data["steps"] if step["line"] == 5][1]
+        cart = data["variables"][before["vars"]["cart"]]
+        self.assertEqual((cart["value"], cart["how"]), ("[('tea', 20)]", "argument"))
+        self.assertEqual(data["steps"][cart["origin"]]["line"], 17)
 
     def test_explicit_return_none_is_not_called_a_missing_return(self):
         chain = self.chain("def f():\n    return None\nx = f()\nx + 1\n")

@@ -28,8 +28,10 @@ Run `python backstory.py tests/cart_test.py`. The script finishes, but Ravi pays
 2. The line that set it also used `ravi`, and that list holds tea. Click it.
 3. The list came from `add_item()`, and inside, `cart` *changed in place* on line 5. No line says `cart = ...` there, so the
    recorder found this by comparing the text of `cart` before and after the line.
-4. Before the line, `cart` was already `[('tea', 20)]`. Click that, and you see the call for Asha's tea. Both calls used
-   the same list: the default value `cart=[]` is created once, when Python reads the `def` line.
+4. Before the line, `cart` was already `[('tea', 20)]`. Click that, and the trail ends at the call on line 17: it passed
+   the cart in, or left it at its default. The call passes no cart, so it was the default. Python creates `cart=[]` once,
+   when it runs the `def` line, so Asha's tea is still in it. This last step is yours: Backstory shows the call, and you
+   see that the argument is missing.
 
 ## The files
 

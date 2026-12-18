@@ -37,9 +37,11 @@ at the end of the script:
 1. `ravi_pays` is 100, and the line used `ravi = [('tea', 20), ('cake', 80)]`. Ravi never bought tea. Click that value.
 2. It came from `add_item()`, which changed its `cart` on line 5. Before that line, `cart` was already `[('tea', 20)]`.
    Click that one too.
-3. The same line 5 put the tea there, with `name = 'tea'`. That was Asha's tea.
+3. The trail ends at the call on line 17, `add_item("cake", 80)`: it passed the cart in, or left it at its default. This
+   call passes no cart, so the tea was already in the default.
 
-So both customers share one cart. The cause is the default value `cart=[]`, which Python creates only once.
+That is the mistake. Python creates the default `cart=[]` only once, so both customers share one cart, and Asha's tea is
+still in it.
 
 ### Your own script
 
