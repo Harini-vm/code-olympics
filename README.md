@@ -1,0 +1,116 @@
+# Backstory
+
+**Your Python script crashed on a wrong value. Backstory shows you where that value came from.**
+
+Code Olympics Winter 2026, **Sprint** lane: 300 counted lines, Python standard library only.
+
+Live demo: (link)
+
+## Try it
+
+You need Python 3.11 or newer. There is nothing to install. Tested on Python 3.11 and 3.12 (Windows) and 3.14 (Linux).
+
+```
+python backstory.py tests/trip_test.py
+```
+
+The sample script crashes, and Backstory writes `trip_test.backstory.html` to the current folder. Open it in a browser.
+
+The traceback blames line 42, `return limit - spent`. Nothing is wrong there. The page shows the real story:
+
+1. `limit` is `None`, because line 51 passed in `budget`
+2. `budget` is `None`, because line 47 stored what `parse_amount()` gave back
+3. `parse_amount()` gave back `None`, because it ended at `if digits:` without a `return`
+4. `digits` is `''`, because the `budget` setting is empty
+
+For your own script: `python backstory.py your_script.py its arguments`
+
+On the page:
+
+- Click any value to ask "Why?" about it.
+- Drag the slider, or use the left and right arrow keys, to go back and forward in time.
+- Click a line in the chain to jump to that moment.
+
+**A recording contains your script and its values, which can include passwords or personal data. Check a page before you
+share it.** The page itself makes no network requests.
+
+## It does not guess
+
+Backstory follows a value by itself only when the line leaves one possible source. Otherwise it stops and says so:
+
+- A line read several values: it lists them all, and you pick one.
+- A list, dictionary or object changed in place: it names the line and shows what that line used.
+- `f(*values)`, or a function called by library code: it says that the source is not certain.
+- The value came from a closure, or from before the recording starts: it says that it did not see it.
+
+## Run the tests
+
+```
+python -m unittest discover tests
+python sprint_count.py
+```
+
+The tests that check cause chains run the page's real JavaScript in Node.js. Without Node.js they are skipped, and the
+others still run.
+
+## How it works
+
+| File | Job |
+| --- | --- |
+| `recorder.py` | **Record.** Python calls it before each line (`sys.settrace`). It notes every variable and the step that set it. |
+| `causes.py` | **Trace back.** Reads the source with `ast` to learn which names each statement reads and writes. |
+| `describe.py` | Turns any value into short text. |
+| `backstory.py` | Runs the script and writes the page. |
+| `page.html`, `page.js` | **Show.** The slider and the "Why?" chain. |
+
+[WALKTHROUGH.md](WALKTHROUGH.md) explains each part in plain language.
+
+Main decisions:
+
+- **Record during the run, explain afterwards.** Each variable only stores the step that produced it. The chain is
+  built in the browser by going from step to step.
+- **Never call the script's own `__repr__`.** It could crash, be slow or change the program.
+- **Keep the last 5,000 steps.** The crash is at the end, and the page stays small.
+- **Put everything in one file.** You can mail a page or attach it to a bug report.
+
+## Limits
+
+- It records one file. Calls into other modules count as part of the line that made them.
+- It records only the main thread.
+- It is slow. A loop-heavy script took 2.65 seconds instead of 0.05, about 50 times longer. The sample took 0.10 instead
+  of 0.05 seconds. (Windows 11, Python 3.12, median of 5 runs.)
+- It stops a script after 1,000,000 steps, which took about 8 seconds for a small endless loop. A bare `except:` in the
+  script can catch that stop. One endless line, such as an endless comprehension, is a single step: press Ctrl+C.
+- It notices changes by comparing text. A change inside the hidden part of a shortened value (marked with `…`) goes
+  unnoticed, and so does a `:=` that sets the same value again.
+- Several statements on one line cannot be told apart, so the page only says that the value changed there.
+- It expects methods to call their first parameter `self` or `cls`.
+
+## What is new here, and what is not
+
+Going back in time through a Python program is not a new idea, and neither is asking a debugger "why":
+
+- [RewindPy](https://github.com/LIRuixuan0407/rewindpy) is the closest. It also writes an HTML report after a crash and
+  has ways to find the origin of a value. It does more than Backstory, including several files and pytest.
+- [Cyberbrain](https://github.com/laike9m/Cyberbrain) traces the sources of each variable in one function, in VS Code.
+- [Rewind](https://github.com/airportyh/cpython) is a time-travel debugger built on a changed version of CPython.
+- [Python Tutor](https://pythontutor.com) steps back and forth through small programs.
+- The Whyline, by Amy Ko and Brad Myers, introduced debugging by asking "why" questions.
+
+Backstory's own contribution is the combination: a clickable chain for any recorded value, through arguments, return
+values and missing returns, that says when it does not know, in 300 lines without dependencies.
+
+No code was copied from these projects.
+
+## How AI was used
+
+Claude Code (Anthropic) researched existing tools, proposed the design, and wrote the code, the tests and these
+documents. I chose the lane and the idea.
+
+## About the line count
+
+`sprint_count.py` is the organisers' counter, unchanged. The files in `tests/` are free under the rules.
+`tests/trip_test.py` is the sample above: 40 lines that the tests run as input, and no part of the tool. The tests are
+named `*_test` because on Windows the counter does not recognise a `tests/` folder by itself.
+
+The live demo is on the `gh-pages` branch. It is the unedited output of the command at the top.
