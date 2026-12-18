@@ -26,12 +26,12 @@ Run `python backstory.py tests/cart_test.py`. The script finishes, but Ravi pays
 
 1. The page opens at the last step, because there is no crash to open at. It starts with `ravi_pays`.
 2. The line that set it also used `ravi`, and that list holds tea. Click it.
-3. The list came from `add_item()`, and inside, `cart` *changed in place* on line 5. No line says `cart = ...` there, so the
-   recorder found this by comparing the text of `cart` before and after the line.
+3. The list came from `add_item()`, and inside, `cart` *changed in place* on line 5. No line says `cart = ...` there, so
+   the recorder found this by comparing the text of `cart` before and after the line.
 4. Before the line, `cart` was already `[('tea', 20)]`. Click that, and the trail ends at the call on line 17: it passed
-   the cart in, or left it at its default. The call passes no cart, so it was the default. Python creates `cart=[]` once,
-   when it runs the `def` line, so Asha's tea is still in it. This last step is yours: Backstory shows the call, and you
-   see that the argument is missing.
+   the cart in, or left it at its default. The call passes no cart, so it was the default. Python creates `cart=[]`
+   once, when it runs the `def` line, so Asha's tea is still in it. This last step is yours: Backstory shows the call,
+   and you see that the argument is missing.
 
 ## A value inside an object
 
@@ -39,8 +39,8 @@ Methods share values through `self`, so a wrong attribute is often set in one me
 an example with `self.balance`.
 
 1. When a line such as `self.balance = balance` is done, the recorder stores a note: this object, `balance`, this step.
-2. When a later line uses `self.balance`, or `account.balance` outside the class, it looks up the note of that object. The
-   name of the variable does not matter, only the object.
+2. When a later line uses `self.balance`, or `account.balance` outside the class, it looks up the note of that object.
+   The name of the variable does not matter, only the object.
 3. It uses the note only if the attribute still has the same text. Otherwise something else changed it, for example
    `setattr`, and Backstory follows the whole object instead of blaming the wrong line.
 
@@ -70,8 +70,8 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 - `on_return` hands the result to the calling line, as `parse_amount() at step 26`.
 - `observe` compares each variable with its last known text. If the finished line writes that name, the line is the
   origin. If not, `unexplained` decides: an argument, a closure, or a change in place.
-- `observe_attribute` does the same for `item.price`, with one note per object. It holds the object by a *weak reference*,
-  which does not keep it alive, so the script behaves as it would without Backstory.
+- `observe_attribute` does the same for `item.price`, with one note per object. It holds the object by a *weak
+  reference*, which does not keep it alive, so the script behaves as it would without Backstory.
 
 ### `describe.py`: values as text
 
@@ -95,17 +95,18 @@ is JSON. Every `<` in it is escaped, so a script that contains `</script>` canno
 **How is this different from a debugger?** You do not need to run the program again or guess where to stop. You start at
 the crash and go backwards.
 
-**How is it different from RewindPy?** RewindPy is a larger tool with the same starting point. Backstory is much smaller,
-builds a clickable chain for any recorded value, and puts "I don't know" on the page as a normal answer.
+**How is it different from RewindPy?** RewindPy is a larger tool with the same starting point. Backstory is much
+smaller, builds a clickable chain for any recorded value, and puts "I don't know" on the page as a normal answer.
 
 **How do you know that a chain is right?** It uses two sources: the code says what a line can read and write, and the
-recording says what really happened. They have to agree. Many tests try to trick it into a false answer, for example with
-a loop that never runs, a `next()` that fails, two variables with the same value, or an attribute changed by `setattr`.
+recording says what really happened. They have to agree. Many tests try to trick it into a false answer, for example
+with a loop that never runs, a `next()` that fails, two variables with the same value, or an attribute changed by
+`setattr`.
 
 **What does it do when it is not sure?** It lists every possible input, or says that the source is not certain.
 
-**Why is it slow?** Python calls the recorder for every line, and the recorder turns every visible variable into text. It
-is a tool for a run that crashes, not for production.
+**Why is it slow?** Python calls the recorder for every line, and the recorder turns every visible variable into text.
+It is a tool for a run that crashes, not for production.
 
 **Why keep only 5,000 steps?** An endless loop would otherwise fill the memory. The end of the run matters most.
 
