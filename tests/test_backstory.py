@@ -255,6 +255,15 @@ class Why(Case):
         self.assertTrue(chain[-1]["rest"][0].startswith("22: settings[key.strip()] = value"))
         self.assertIn("value = ''", chain[-1]["rest"])
 
+    def test_sample_without_a_crash_leads_to_the_shared_cart(self):
+        source = (ROOT / "tests/cart_test.py").read_text("utf-8")
+        chain = self.chain(source)
+        self.assertEqual(self.words(chain)[0], "ravi_pays = 100")
+        self.assertIn("ravi = [('tea', 20), ('cake', 80)]", chain[0]["rest"])
+        chain = self.chain(source, "ravi")
+        self.assertTrue(chain[-1]["rest"][0].startswith("5: cart.append("))
+        self.assertIn("cart = [('tea', 20)]", chain[-1]["rest"])
+
     def test_explicit_return_none_is_not_called_a_missing_return(self):
         chain = self.chain("def f():\n    return None\nx = f()\nx + 1\n")
         self.assertIn("gave it back here", chain[1]["why"])
