@@ -4,7 +4,6 @@ Usage: python backstory.py SCRIPT [ARGUMENTS ...]
 """
 import ast
 import json
-import os
 import sys
 import traceback
 import types
@@ -18,7 +17,7 @@ def run(code, recorder):
     """Run the script as `python SCRIPT` would. Return the exception that ended it, if any."""
     module = types.ModuleType("__main__")
     module.__file__ = recorder.script
-    sys.modules["__main__"], sys.path[0] = module, os.path.dirname(recorder.script)
+    sys.modules["__main__"], sys.path[0] = module, str(Path(recorder.script).parent)
     sys.setrecursionlimit(sys.getrecursionlimit() + 200)  # the recorder uses some of the script's stack
     sys.settrace(recorder.trace)
     try:
@@ -30,20 +29,12 @@ def run(code, recorder):
         sys.settrace(None)
 
 
-def first_shown(recorder, error):
-    """The step to show first: where the error left the script, or simply the last one."""
-    trace = traceback.walk_tb(error and error.__traceback__)
-    lines = [line for frame, line in trace if frame.f_code.co_filename == recorder.script]
-    failed = recorder.statements.get(lines[-1]) if lines else None
-    return next((step["number"] for step in reversed(recorder.steps) if failed and step["line"] == failed.first),
-                recorder.count - 1)
-
-
 def build_page(recorder, source, headline, error):
     table = {}  # each distinct variable state is stored once, because most do not change between steps
     for step in recorder.steps:
         step["vars"] = {name: table.setdefault(state, len(table)) for name, state in step["vars"].items()}
-    data = json.dumps({"headline": headline, "start": first_shown(recorder, error), "steps": list(recorder.steps),
+    start = recorder.error_step if error and error is recorder.error else recorder.count - 1
+    data = json.dumps({"headline": headline, "start": start, "steps": list(recorder.steps),
                        "states": [state._asdict() for state in table], "lines": source.split("\n")})
     page, code = (Path(__file__).with_name(name).read_text("utf-8") for name in ("page.html", "page.js"))
     # "<" is escaped so that a script containing "</script>" cannot break out of the data block.

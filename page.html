@@ -6,6 +6,7 @@
 <style>
   :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #12141c; color: #dfe3ee; }
   main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+  h1 { font-size: 22px; }
   input { width: 100%; margin: 12px 0; }
   pre, button, strong { font: 13px/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
   pre { height: 60vh; margin: 0; overflow: auto; position: relative; }
@@ -14,7 +15,8 @@
 </style>
 <h1 id="headline"></h1>
 <input id="slider" type="range" aria-label="Step" autofocus>
-<main><pre id="code"></pre><div><b id="place"></b><div id="variables"></div><h2>Why?</h2><ol id="chain"></ol></div></main>
-<p>… marks a shortened value. This page holds the script and its values: check for private data before sharing it.</p>
+<main><pre id="code"></pre><div><b id="place"></b><div id="values"></div><h2>Why?</h2><ol id="chain"></ol></div></main>
+<p>… marks a shortened value, where a later change can go unnoticed. This page holds the script and its values:
+check it for private data before you share it.</p>
 <script type="application/json" id="recording">{{recording}}</script>
 <script>{{code}}</script>

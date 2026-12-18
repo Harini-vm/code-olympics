@@ -1,5 +1,6 @@
 """Reads source code (never runs it) to learn which names each statement reads and writes."""
 import ast
+from collections import defaultdict
 
 # Nested statements have their own steps, and a lambda only runs later.
 SEPARATE = (ast.stmt, ast.ExceptHandler, ast.match_case, ast.Lambda)
@@ -18,51 +19,61 @@ def called_name(call):
 
 
 def names_read(nodes):
-    """Names that the code reads, and "name()" for each call. Skips loop names private to a comprehension."""
-    private = {name.id for node in nodes if isinstance(node, ast.comprehension)
-               for name in ast.walk(node.target) if isinstance(name, ast.Name)}
-    calls = [node for node in nodes if isinstance(node, ast.Call)]
+    """Names that the code reads, and "name()" for each call."""
     reads = [node.id for node in nodes if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)]
     reads += [getattr(node.target, "id", "") for node in nodes if isinstance(node, ast.AugAssign)]
-    return [name for name in dict.fromkeys(reads) if name not in private] + [called_name(call) + "()" for call in calls]
+    return list(dict.fromkeys(reads)) + [called_name(node) + "()" for node in nodes if isinstance(node, ast.Call)]
 
 
 class Statement:
     def __init__(self, node):
-        self.nodes = own_nodes(node)
-        self.first = min(part.lineno for part in [node, *getattr(node, "decorator_list", [])])
+        self.nodes, self.first = own_nodes(node), node.lineno
         inner = [child.lineno for child in ast.walk(node) if isinstance(child, ast.stmt) and child is not node]
         self.last = max(self.first, min(inner) - 1) if inner else node.end_lineno
-        self.reads = names_read(self.nodes)
-        self.writes = {n.id for n in self.nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-        # A `for` that has run out, a skipped `:=` and a bare `x: int` name a variable without setting it.
-        self.always_writes = not any(isinstance(n, (ast.For, ast.AsyncFor, ast.NamedExpr, ast.AnnAssign))
+        # The loop names of a comprehension are private to it, even when a variable has the same name.
+        private = {name.id for part in self.nodes if isinstance(part, ast.comprehension)
+                   for name in ast.walk(part.target) if isinstance(name, ast.Name)}
+        self.reads = [name for name in names_read(self.nodes) if name not in private]
+        self.writes = {n.id for n in self.nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - private
+        # A skipped `:=` and a bare `x: int` name a variable without setting it.
+        self.always_writes = not any(isinstance(n, ast.NamedExpr) or isinstance(n, ast.AnnAssign) and not n.value
                                      for n in self.nodes)
-        self.returns = any(isinstance(n, (ast.Return, ast.Yield, ast.YieldFrom)) for n in self.nodes)
+        # A `for` sets its names only when the first line of its body comes next.
+        self.loop_body = node.body[0].lineno if isinstance(node, (ast.For, ast.AsyncFor)) else None
+        self.returns, self.branches = isinstance(node, ast.Return), isinstance(node, (ast.If, ast.While, ast.Match))
+        # In `x = f(y)` the value is exactly what f() gave back, so y is only an indirect input.
+        whole = node.value if isinstance(node, (ast.Assign, ast.AnnAssign, ast.Return)) else None
+        self.direct = called_name(whole) + "()" if isinstance(whole, ast.Call) else ""
         self.shared = False  # True when several statements sit on one line, where steps cannot be told apart
 
 
 def statements_by_line(tree):
-    table = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.stmt):
-            statement = Statement(node)
-            for line in range(statement.first, statement.last + 1):
-                if table.setdefault(line, statement) is not statement:
-                    table[line].shared = True
+    nothing = Statement(ast.Pass(lineno=0, end_lineno=0))  # stands for lines without a statement, such as `except:`
+    table = defaultdict(lambda: nothing)
+    for statement in [Statement(node) for node in ast.walk(tree) if isinstance(node, ast.stmt)]:
+        for line in range(statement.first, statement.last + 1):
+            known = table.setdefault(line, statement)
+            if known is not statement:
+                known.shared, known.direct, known.reads = True, "", known.reads + statement.reads
     return table
 
 
-def argument_reads(statement, callee_names, parameters):
-    """Map each parameter to what its argument read. Return {} when the match is not certain."""
-    nodes = statement.nodes if statement and not statement.shared else []
-    calls = [node for node in nodes if isinstance(node, ast.Call) and called_name(node) in callee_names]
-    if len(calls) != 1:
+def argument_reads(statement, callee_names, outside, inside):
+    """Map each parameter to what its argument read. Return {} when the match is not certain.
+
+    `outside` holds the caller's variables and `inside` the parameters, in order, with the values they received.
+    """
+    mentions = [node for node in statement.nodes if getattr(node, "attr", getattr(node, "id", "")) in callee_names]
+    calls = [node for node in statement.nodes if isinstance(node, ast.Call) and node.func in mentions]
+    if len(calls) != 1 or len(mentions) != 1 or statement.shared:
         return {}
     arguments, options = calls[0].args, {keyword.arg: keyword.value for keyword in calls[0].keywords}
-    # `*args`, `**options` and an explicit `Base.method(self, ...)` hide which argument goes where.
-    if None in options or any(isinstance(arg, ast.Starred) or getattr(arg, "id", "") == "self" for arg in arguments):
-        return {}
-    names = [name for name in parameters if name not in ("self", "cls")]
+    names = [name for name in inside if name not in ("self", "cls")]
     given = dict(zip(names, arguments)) | options
-    return {name: names_read(own_nodes(given[name])) if name in given else [] for name in names}
+    # `*args` and `**options` hide which argument goes where, and a different value proves a wrong match.
+    if None in options or any(isinstance(arg, ast.Starred) for arg in arguments) or any(
+            getattr(given[name], "id", None) in outside and outside[given[name].id] is not inside[name]
+            for name in names if name in given):
+        return {}
+    reads = {name: names_read(own_nodes(argument)) for name, argument in given.items()}
+    return {name: tuple(read for read in reads.get(name, ()) if read in statement.reads) for name in names}

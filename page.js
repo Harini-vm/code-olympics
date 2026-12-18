@@ -7,7 +7,7 @@ const WHY = {
   argument: "This call passed it in, or left it at its default.",
   unclear: "This call passed it in, but from which part of the line is not certain.",
   changed: "It changed while this line ran.",
-  returned: "This line returned it.",
+  returned: "The function gave it back here.",
   ended: "The function ended here without a return, so Python gave back None.",
 };
 
@@ -27,10 +27,10 @@ function explain(item) {
   // Without its own list, a value depends on all that its line read or called, even calls hidden in a property.
   const isInput = word => item.reads ? item.reads.includes(word) : source.reads.includes(word) || word.endsWith("()");
   const inputs = valuesOf(source).filter(input => isInput(input.name.split(" ")[0]));
-  const same = inputs.filter(input => input.value === item.value);
-  const only = same.length === 1 ? same[0] : inputs.length === 1 ? inputs[0] : undefined;
+  const direct = inputs.filter(input => input.name.split(" ")[0] === source.direct && input.value === item.value);
   // Follow only when there is no choice to make. A change in place does not show what caused it.
-  return { source, why: WHY[item.how], inputs, next: item.how === "changed" ? undefined : only };
+  const next = item.how !== "changed" && [direct, inputs].find(list => list.length === 1)?.[0];
+  return { source, why: WHY[item.how], inputs, next };
 }
 
 function showChain(item) {
@@ -39,26 +39,27 @@ function showChain(item) {
     const { source, why, inputs, next } = explain(item), row = add(byId("chain"), "li", "");
     add(row, "strong", `${item.name} = ${item.value}`);
     add(row, "div", why + (next ? "" : inputs.length ? " Pick a value to go on:" : " The trail ends here."));
-    if (source) add(row, "button", `${source.line}: ${data.lines[source.line - 1].trim()}`, () => show(source.number));
+    if (source) add(row, "button", `${source.line}: ${data.lines[source.line - 1].trim()}`, () => show(source.number - oldest));
     inputs.filter(input => input !== next).forEach(input => addValue(row, input));
     item = next;
   }
 }
 
-function show(number) {
-  const step = stepAt(number), line = byId("code").children[step.line - 1];
-  byId("slider").value = number;
-  document.querySelector(".now")?.classList.remove("now");
-  line.className = "now";
+function show(index) {
+  // The only step of an empty script has line 0, so show the first row then.
+  const step = data.steps[index], rows = byId("code").children, line = rows[step.line - 1] || rows[0];
+  byId("slider").value = index;
+  for (const row of rows) row.className = row === line ? "now" : "";
   byId("code").scrollTop = line.offsetTop - byId("code").clientHeight / 2;
-  byId("place").textContent = `Step ${number + 1}: ${step.kind} in ${step.name}, line ${step.line}`;
-  byId("variables").replaceChildren();
-  valuesOf(step).forEach(item => addValue(byId("variables"), item));
+  byId("place").textContent = `Step ${step.number + 1}: ${step.kind} in ${step.name}, line ${step.line}`;
+  byId("values").replaceChildren();
+  valuesOf(step).forEach(item => addValue(byId("values"), item));
 }
 
 byId("headline").textContent = data.headline;
 data.lines.forEach((line, index) => add(byId("code"), "div", `${String(index + 1).padStart(4)}  ${line}`));
-Object.assign(byId("slider"), { min: oldest, max: oldest + data.steps.length - 1, oninput: event => show(+event.target.value) });
-show(data.start);
+Object.assign(byId("slider"), { max: data.steps.length - 1, oninput: event => show(+event.target.value) });
+// Long cleanup code can push the crash out of the recording. Then show the oldest step that is left.
+show(Math.max(data.start - oldest, 0));
 const used = explain({ origin: data.start }).inputs;
 showChain(used.find(item => item.value === "None") || used[0]);
