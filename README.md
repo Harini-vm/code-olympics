@@ -43,6 +43,26 @@ at the end of the script:
 That is the mistake. Python creates the default `cart=[]` only once, so both customers share one cart, and Asha's tea is
 still in it.
 
+### A value inside an object
+
+```python
+class Account:
+    def __init__(self, owner, balance=None):
+        self.owner = owner
+        self.balance = balance
+
+    def deposit(self, amount):
+        self.balance += amount
+
+account = Account("Ravi")
+account.deposit(5)
+```
+
+This crashes inside `deposit()`. The page follows the attribute out of that function, to the place that set it:
+
+1. `self.balance` is `None`, because `self.balance = balance` set it when the object was made
+2. `balance` is `None`, because `Account("Ravi")` passed it in, or left it at its default
+
 ### Your own script
 
 ```
@@ -65,6 +85,7 @@ Backstory follows a value by itself only when the line leaves one possible sourc
 - A line read several values: it lists them all, and you pick one.
 - A list, dictionary or object changed in place: it names the line and shows what that line used.
 - `f(*values)`, or a function called by library code: it says that the source is not certain.
+- An attribute was set in a way that the code does not show, such as `setattr`: it follows the whole object instead.
 - The value came from a closure, or from before the recording starts: it says that it did not see it.
 
 ## Run the tests
@@ -94,20 +115,23 @@ Main decisions:
 - **Record during the run, explain afterwards.** Each variable only stores the step that produced it. The chain is
   built in the browser by going from step to step.
 - **Never call the script's own `__repr__`.** It could crash, be slow or change the program.
-- **Keep the last 5,000 steps.** The crash is at the end, and the page stays small.
+- **Follow an attribute only if its line is certain.** The recorder notes which line set `item.price`, separately for
+  each object. If the value is different later, something else changed it, and the note is not used.
+- **Keep the last 5,000 steps.** The crash is at the end, and the page stays small. An endless loop cannot fill the
+  memory: press Ctrl+C, and the page shows its last steps.
 - **Put everything in one file.** You can mail a page or attach it to a bug report.
 
 ## Limits
 
 - It records one file. Calls into other modules count as part of the line that made them.
 - It records only the main thread.
-- It is slow. A script with many loops (120,000 steps) took 1.32 seconds instead of 0.04, about 30 times longer. More
+- It is slow. A script with many loops (120,000 steps) took 1.74 seconds instead of 0.05, about 35 times longer. More
   variables make it slower still. The first sample took 0.09 instead of 0.05 seconds. (Windows 11, Python 3.12, median
   of 5 runs.)
-- It stops a script after 1,000,000 steps, which took about 8 seconds for a small endless loop. A bare `except:` in the
-  script can catch that stop. One endless line, such as an endless comprehension, is a single step: press Ctrl+C.
+- It follows `item.price`, but not longer paths such as `shop.item.price`, or single entries such as `prices["tea"]`.
+  For those it follows `shop.item` or `prices`. Objects with `__slots__` and properties count as a whole too.
 - It notices changes by comparing text. A change inside the hidden part of a shortened value (marked with `…`) goes
-  unnoticed, and so does a `:=` that sets the same value again.
+  unnoticed, and so does anything that sets the same value again without a visible assignment, such as `setattr`.
 - Several statements on one line cannot be told apart, so the page only says that the value changed there.
 - It expects methods to call their first parameter `self` or `cls`.
 
@@ -123,7 +147,7 @@ Going back in time through a Python program is not a new idea, and neither is as
 - The Whyline, by Amy Ko and Brad Myers, introduced debugging by asking "why" questions.
 
 Backstory's own contribution is the combination: a clickable chain for any recorded value, through arguments, return
-values and missing returns, that says when it does not know, in 300 lines without dependencies.
+values, missing returns and attributes of objects, that says when it does not know, in 300 lines without dependencies.
 
 No code was copied from these projects.
 

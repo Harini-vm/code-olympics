@@ -33,6 +33,17 @@ Run `python backstory.py tests/cart_test.py`. The script finishes, but Ravi pays
    when it runs the `def` line, so Asha's tea is still in it. This last step is yours: Backstory shows the call, and you
    see that the argument is missing.
 
+## A value inside an object
+
+Methods share values through `self`, so a wrong attribute is often set in one method and used in another. The README has
+an example with `self.balance`.
+
+1. When a line such as `self.balance = balance` is done, the recorder stores a note: this object, `balance`, this step.
+2. When a later line uses `self.balance`, or `account.balance` outside the class, it looks up the note of that object. The
+   name of the variable does not matter, only the object.
+3. It uses the note only if the attribute still has the same text. Otherwise something else changed it, for example
+   `setattr`, and Backstory follows the whole object instead of blaming the wrong line.
+
 ## The files
 
 ### `causes.py`: what does a line read and write?
@@ -41,8 +52,10 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 
 - `only` picks the nodes of one kind from a list. `name_of` gives `price` for both `price` and `item.price`.
 - `own_nodes` collects the parts of one statement. For an `if` or `for` it takes only the header, not the body.
-- `Statement` stores the facts about one statement: the names it reads, the names it writes, whether it is a `return`.
-- `statements_by_line` makes a table from line number to statement. Two statements on one line are marked `shared`.
+- `paths` gives `item.price` as one name, so that it can be followed separately from `item`.
+- `Statement` stores the facts about one statement: the names it reads, the names it writes, and its kind, such as
+  `Return`. `item.price = 5` also uses `item`: if `item` is `None`, this line crashes. `objects` stores that.
+- `statements_by_line` makes a table from line number to statement. Two statements on one line get the kind `Several`.
 - `argument_reads` matches the arguments of a call with the parameters of the function. If anything is unclear, such as
   `*args` or two calls to the same function, it returns nothing. It also compares the real values: if `budget` in the
   caller is not the same object as `limit` in the function, the match was wrong.
@@ -57,6 +70,8 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 - `on_return` hands the result to the calling line, as `parse_amount() at step 26`.
 - `observe` compares each variable with its last known text. If the finished line writes that name, the line is the
   origin. If not, `unexplained` decides: an argument, a closure, or a change in place.
+- `observe_attribute` does the same for `item.price`, with one note per object. It holds the object by a *weak reference*,
+  which does not keep it alive, so the script behaves as it would without Backstory.
 
 ### `describe.py`: values as text
 
@@ -65,7 +80,7 @@ Huge values are cut and marked with `…`. Objects from the script are shown by 
 
 ### `backstory.py`: run and write
 
-It checks the file, runs it like `python script.py` would, prints the normal traceback and fills the page. The recording
+It reads the file, runs it like `python script.py` would, prints the normal traceback and fills the page. The recording
 is JSON. Every `<` in it is escaped, so a script that contains `</script>` cannot break the page.
 
 ### `page.js`: show
@@ -85,7 +100,7 @@ builds a clickable chain for any recorded value, and puts "I don't know" on the 
 
 **How do you know that a chain is right?** It uses two sources: the code says what a line can read and write, and the
 recording says what really happened. They have to agree. Many tests try to trick it into a false answer, for example with
-a loop that never runs, a `next()` that fails, or two variables with the same value.
+a loop that never runs, a `next()` that fails, two variables with the same value, or an attribute changed by `setattr`.
 
 **What does it do when it is not sure?** It lists every possible input, or says that the source is not certain.
 
@@ -98,4 +113,4 @@ is a tool for a run that crashes, not for production.
 `c = a - b` with `5 - 0` it claimed that `c` came from `a` alone. Now it follows a value only if there is one possible
 source.
 
-**What would you add next?** Several files, and the keys and attributes inside an object as values of their own.
+**What would you add next?** Several files, and single entries of a dictionary, such as `prices["tea"]`.
