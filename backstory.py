@@ -18,24 +18,23 @@ def run(code, recorder):
     module = types.ModuleType("__main__")
     module.__file__ = recorder.script
     sys.modules["__main__"], sys.path[0] = module, str(Path(recorder.script).parent)
-    sys.setrecursionlimit(sys.getrecursionlimit() + 200)  # the recorder uses some of the script's stack
+    # The recorder uses some of the script's stack.
+    sys.setrecursionlimit(sys.getrecursionlimit() + 200)
     sys.settrace(recorder.trace)
     try:
         exec(code, module.__dict__)
     except BaseException as error:  # also Ctrl+C and sys.exit: the recording is worth keeping
         return error
-    finally:
-        recorder.complete = sys.gettrace() is not None  # Python stops tracing when a trace call fails
-        sys.settrace(None)
 
 
 def build_page(recorder, source, headline, error):
-    table = {}  # each distinct variable state is stored once, because most do not change between steps
+    table = {}  # stores each distinct variable only once, because most stay the same for many steps
     for step in recorder.steps:
-        step["vars"] = {name: table.setdefault(state, len(table)) for name, state in step["vars"].items()}
+        step["vars"] = {name: table.setdefault(value, len(table)) for name, value in step["vars"].items()}
     start = recorder.error_step if error and error is recorder.error else recorder.count - 1
-    data = json.dumps({"headline": headline, "start": start, "steps": list(recorder.steps),
-                       "states": [state._asdict() for state in table], "lines": source.split("\n")})
+    data = json.dumps({
+        "headline": headline, "lines": source.split("\n"), "variables": [value._asdict() for value in table],
+        "steps": list(recorder.steps), "start": start, "oldest": recorder.count - len(recorder.steps)})
     page, code = (Path(__file__).with_name(name).read_text("utf-8") for name in ("page.html", "page.js"))
     # "<" is escaped so that a script containing "</script>" cannot break out of the data block.
     return page.replace("{{code}}", code).replace("{{recording}}", data.replace("<", "\\u003c"))
@@ -54,11 +53,13 @@ def main():
     error = run(compile(tree, str(script), "exec"), recorder)
     if error and not isinstance(error, SystemExit):
         traceback.print_exception(type(error), error, error.__traceback__.tb_next)
-    headline = traceback.format_exception_only(error)[-1].strip() if error else "Finished without an error"
-    headline += "" if recorder.complete else " (the recording stopped early)"
+    headline = traceback.format_exception_only(error)[-1].strip() if error else "Finished, no error"
+    # Python stops tracing when a trace call fails.
+    headline += "" if sys.gettrace() else " (the recording stopped early)"
+    sys.settrace(None)
     output = Path(script.stem + ".backstory.html").resolve()
     output.write_text(build_page(recorder, source, headline, error), "utf-8")
-    print(f"backstory: {headline}\nbackstory: {recorder.count:,} steps, see {output.as_uri()}", file=sys.stderr)
+    print(f"backstory: {headline}, {recorder.count:,} steps\n{output.as_uri()}", file=sys.stderr)
     sys.exit(error.code if isinstance(error, SystemExit) else bool(error))
 
 

@@ -45,7 +45,7 @@ class Case(unittest.TestCase):
         return json.loads(re.search(r'id="recording">(.*?)</script>', self.page.read_text("utf-8"), re.S)[1])
 
     def values(self, data, step=-1):
-        return {name: data["states"][state]["value"] for name, state in data["steps"][step]["vars"].items()}
+        return {name: data["variables"][state]["value"] for name, state in data["steps"][step]["vars"].items()}
 
     def chain(self, source, variable=""):
         if not NODE:
@@ -85,9 +85,13 @@ class HowScriptsEnd(Case):
             """)
         self.assertEqual(data["steps"][data["start"]]["line"], 5)
 
+    def test_error_thrown_into_a_generator_that_never_ran(self):
+        data = self.record("def g():\n    yield 1\nt = g()\nt.throw(ValueError('early'))\n")
+        self.assertEqual(data["steps"][data["start"]]["line"], 4)
+
     def test_script_that_does_not_crash(self):
         data = self.record("x = 1\ny = x + 1\n")
-        self.assertEqual((data["headline"], self.process.returncode), ("Finished without an error", 0))
+        self.assertEqual((data["headline"], self.process.returncode), ("Finished, no error", 0))
         self.assertEqual(self.values(data), {"x": "1", "y": "2"})
 
     def test_empty_script(self):
@@ -111,7 +115,7 @@ class HowScriptsEnd(Case):
         data = self.record("n = 0\nwhile True:\n    n += 1\n", limit=20_000)
         self.assertIn("stopped after 20,000 steps", data["headline"])
         self.assertEqual(len(data["steps"]), 5_000)
-        self.assertEqual(data["steps"][-1]["number"], 19_999)
+        self.assertEqual(data["oldest"] + len(data["steps"]), 20_000)
 
     def test_step_limit_is_not_swallowed_by_except_exception(self):
         source = "while True:\n    try:\n        x = 1\n    except Exception:\n        pass\n"
@@ -125,7 +129,7 @@ class HowScriptsEnd(Case):
 
     def test_recursion_that_works_without_the_tool_still_works(self):
         data = self.record("def down(n):\n    return 0 if n == 0 else down(n - 1)\nx = down(950)\n")
-        self.assertEqual(data["headline"], "Finished without an error")
+        self.assertEqual(data["headline"], "Finished, no error")
 
 
 class BadInput(Case):
@@ -198,7 +202,7 @@ class Values(Case):
             many = deque([one])
             slots = Slots()
             """)
-        self.assertEqual(data["headline"], "Finished without an error")
+        self.assertEqual(data["headline"], "Finished, no error")
         values = self.values(data)
         self.assertEqual(values["one"], "Bad('size': 3)")
         self.assertEqual((values["many"], values["slots"]), ("<deque…>", "<Slots…>"))
@@ -240,7 +244,7 @@ class Why(Case):
             price = read(field)
             double(price)
             """)
-        self.assertEqual(self.words(chain), ["number = None", "price = None", "read() at step 6 = None", "text = ''",
+        self.assertEqual(self.words(chain), ["number = None", "price = None", "read() at step 5 = None", "text = ''",
                                              "field = ''"])
         self.assertIn("without a return", chain[2]["why"])
         self.assertIn("trail ends here", chain[-1]["why"])
@@ -317,7 +321,7 @@ class Why(Case):
     def test_unpacked_result_is_offered(self):
         chain = self.chain("def f(k):\n    return k, None\nn = 1\na, b = f(n)\nb + 1\n")
         self.assertEqual(self.words(chain), ["b = None"])
-        self.assertIn("f() at step 5 = (1, None)", chain[0]["rest"])
+        self.assertIn("f() at step 4 = (1, None)", chain[0]["rest"])
 
     def test_wrapped_function(self):
         chain = self.chain("""\
@@ -380,7 +384,7 @@ class Why(Case):
             due = order.total
             due + 1
             """)
-        self.assertIn("total() at step 10 = None", chain[0]["rest"])
+        self.assertIn("total() at step 9 = None", chain[0]["rest"])
 
     def test_loop_that_never_ran_is_not_blamed(self):
         chain = self.chain("x = None\nfor x in []:\n    pass\nx + 1\n")
@@ -433,7 +437,7 @@ class SourceAnalysis(unittest.TestCase):
     def test_uncertain_arguments(self):
         for call in ("f(*a)", "f(**a)", "f(a) + f(b)", "Base.f(me, a)", "g(a)", "f(a); b = 1"):
             values = {"a": 1.5, "b": 2.5, "me": 3.5}
-            self.assertEqual(argument_reads(self.statement(call), ("f",), values, {"x": values["a"]}), {}, call)
+            self.assertEqual(argument_reads(self.statement(call), ("f",), ("x",), values, {"x": values["a"]}), {}, call)
 
 
 class SprintRules(unittest.TestCase):
