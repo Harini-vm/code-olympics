@@ -23,13 +23,16 @@ const valuesOf = step => Object.entries(step.vars).map(([name, index]) =>
 function explain(item) {
   const source = stepAt(item.origin);
   if (!source) return { why: "It was set outside the part that Backstory recorded.", inputs: [] };
+  // If the origin of `item.price` is not known, `item` is the input.
+  const reads = (item.reads || source.reads).map(name => name in source.vars ? name : name.split(".")[0]);
+  // `item.price = 5` can fail or change `item`. That depends on `item`, but the new price does not.
+  if (!item.how || item.how === "changed") reads.push(...source.objects);
   // Without its own list, a value also depends on calls that the line hides, as in a property.
-  const inputs = valuesOf(source).filter(({ word }) =>
-    (item.reads || source.reads).includes(word) || !item.reads && word.endsWith("()"));
+  const inputs = valuesOf(source).filter(({ word }) => reads.includes(word) || !item.reads && word.endsWith("()"));
   const direct = inputs.filter(({ word, value }) => word === source.direct && value === item.value);
   // Follow only when there is no choice to make. A change in place does not show what caused it.
   const next = item.how !== "changed" && [direct, inputs].find(list => list.length === 1)?.[0];
-  return { source, why: WHY[item.how], inputs, next };
+  return { source, why: WHY[item.how === "argument" && !item.reads ? "unclear" : item.how], inputs, next };
 }
 
 function showChain(item) {
@@ -58,7 +61,6 @@ function show(number) {
 byId("headline").textContent = data.headline;
 byId("code").append(...data.lines.map((line, index) => make("div", `${index + 1}`.padStart(4) + `  ${line}`)));
 const slider = Object.assign(byId("slider"), { min: data.oldest, max: data.oldest + data.steps.length - 1 });
-slider.oninput = () => show(+slider.value);
 // Long cleanup code can push the crash out of the recording. Then show the oldest step that is left.
 show(Math.max(data.start, data.oldest));
 const used = explain({ origin: data.start }).inputs;

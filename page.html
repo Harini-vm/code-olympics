@@ -11,7 +11,7 @@
   h1, strong, .now { color: #ffb454; }
 </style>
 <h1 id="headline" style="font-size: 22px"></h1>
-<input id="slider" type="range" aria-label="Step" style="width: 100%" autofocus>
+<input id="slider" type="range" aria-label="Step" style="width: 100%" oninput="show(+value)" autofocus>
 <main><pre id="code"></pre>
 <div><b id="place"></b><div id="values"></div><h2>Why?</h2><ol id="chain"></ol></div></main>
 <p>… marks shortened values, where changes can go unnoticed. Check for private data before sharing.</p>

@@ -31,7 +31,7 @@ def describe(value, level=0):
 def describe_items(items, base, level):
     """Use the base class's own methods, because a subclass in the script may override them."""
     size = base.__len__(items)
-    entries = dict.items(items) if base is dict else zip(base.__iter__(items))  # pairs or (value,)
-    entries = islice(entries, ITEMS_SHOWN[level])
+    # Entries are (key, value) or (value,).
+    entries = islice(dict.items(items) if base is dict else zip(base.__iter__(items)), ITEMS_SHOWN[level])
     parts = [": ".join(describe(part, level + 1) for part in entry) for entry in entries]
     return ", ".join(parts + [f"…{size} items"] * (size > len(parts)))

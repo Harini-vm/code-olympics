@@ -44,11 +44,8 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     script = Path(sys.argv[1]).resolve()
-    try:
-        source = script.read_text("utf-8-sig")
-        tree = ast.parse(source, str(script))
-    except (OSError, SyntaxError, ValueError) as problem:
-        sys.exit(f"backstory: cannot run {script}: {problem}")
+    source = script.read_text("utf-8-sig")
+    tree = ast.parse(source, str(script))
     recorder, sys.argv = Recorder(str(script), statements_by_line(tree)), sys.argv[1:]
     error = run(compile(tree, str(script), "exec"), recorder)
     if error and not isinstance(error, SystemExit):
@@ -64,4 +61,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, SyntaxError, ValueError) as problem:
+        # The script's own errors end up on the page. This is a file that cannot be read or written.
+        sys.exit(f"backstory: {type(problem).__name__}: {problem}")

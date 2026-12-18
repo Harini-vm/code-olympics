@@ -26,20 +26,17 @@ class Case(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name).resolve()
 
-    def run_tool(self, *arguments, limit=None):
+    def run_tool(self, *arguments):
         command = [sys.executable, str(ROOT / "backstory.py")]
-        if limit:
-            command = [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r}); import recorder, backstory;"
-                       f"recorder.STEPS_ALLOWED = {limit}; backstory.main()"]
         return subprocess.run([*command, *map(str, arguments)], cwd=self.folder, capture_output=True, text=True,
                               encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=120)
 
-    def record(self, source, *arguments, name="script.py", limit=None):
+    def record(self, source, *arguments, name="script.py"):
         """Run a script through the tool. Return the recording in the page, after checking the page is there."""
         script = self.folder / name
         script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(textwrap.dedent(source), "utf-8")
-        self.process = self.run_tool(script, *arguments, limit=limit)
+        self.process = self.run_tool(script, *arguments)
         self.page = self.folder / (script.stem + ".backstory.html")
         self.assertTrue(self.page.exists(), self.process.stderr)
         return json.loads(re.search(r'id="recording">(.*?)</script>', self.page.read_text("utf-8"), re.S)[1])
@@ -111,15 +108,18 @@ class HowScriptsEnd(Case):
         self.assertIn("KeyboardInterrupt", data["headline"])
         self.assertEqual(self.values(data, data["start"])["x"], "5")
 
-    def test_endless_loop_stops_and_keeps_the_last_steps(self):
-        data = self.record("n = 0\nwhile True:\n    n += 1\n", limit=20_000)
-        self.assertIn("stopped after 20,000 steps", data["headline"])
+    def test_ctrl_c_in_a_long_loop_keeps_the_last_steps(self):
+        data = self.record("""\
+            import signal
+            n = 0
+            while True:
+                n += 1
+                if n == 9000:
+                    signal.raise_signal(signal.SIGINT)
+            """)
+        self.assertIn("KeyboardInterrupt", data["headline"])
         self.assertEqual(len(data["steps"]), 5_000)
-        self.assertEqual(data["oldest"] + len(data["steps"]), 20_000)
-
-    def test_step_limit_is_not_swallowed_by_except_exception(self):
-        source = "while True:\n    try:\n        x = 1\n    except Exception:\n        pass\n"
-        self.assertIn("stopped after", self.record(source, limit=1_000)["headline"])
+        self.assertEqual(self.values(data, data["start"] - data["oldest"])["n"], "9000")
 
     def test_runaway_recursion(self):
         data = self.record("def down(n):\n    return down(n + 1)\ndown(0)\n")
@@ -144,8 +144,16 @@ class BadInput(Case):
         self.assertIn("Usage", self.assert_refused())
 
     def test_missing_file_and_folder(self):
-        self.assertIn("cannot run", self.assert_refused("nope.py"))
-        self.assertIn("cannot run", self.assert_refused(self.folder))
+        self.assertIn("nope.py", self.assert_refused("nope.py"))
+        self.assert_refused(self.folder)
+
+    def test_page_that_cannot_be_saved(self):
+        (self.folder / "script.py").write_text("print('ran')\n")
+        (self.folder / "script.backstory.html").mkdir()
+        process = self.run_tool("script.py")
+        self.assertEqual((process.returncode, process.stdout), (1, "ran\n"))
+        self.assertIn("script.backstory.html", process.stderr)
+        self.assertNotIn("Traceback", process.stderr)
 
     def test_syntax_error_names_the_line(self):
         (self.folder / "bad.py").write_text("x = 1\ny = = 2\n")
@@ -372,7 +380,7 @@ class Why(Case):
 
     def test_change_in_place_inside_a_function(self):
         chain = self.chain("def empty(items):\n    items.clear()\ncart = [1]\nempty(cart)\ncart[0]\n")
-        self.assertEqual(chain[0]["rest"][0], "2: items.clear()")
+        self.assertEqual(chain[0]["rest"][0], "4: empty(cart)")
         self.assertIn("changed while this line ran", chain[0]["why"])
         self.assertEqual(len(chain), 1)
 
@@ -399,7 +407,7 @@ class Why(Case):
             due = order.total
             due + 1
             """)
-        self.assertIn("total() at step 9 = None", chain[0]["rest"])
+        self.assertIn("total() at step 10 = None", chain[0]["rest"])
 
     def test_loop_that_never_ran_is_not_blamed(self):
         chain = self.chain("x = None\nfor x in []:\n    pass\nx + 1\n")
@@ -439,6 +447,138 @@ class Why(Case):
         self.assertIn("outside the part", chain[0]["why"])
 
 
+class Attributes(Case):
+    """Values inside objects. Every claim about who set one must be true."""
+
+    def first(self, source, variable=""):
+        link = self.chain(source, variable)[0]
+        return link["value"], link["rest"][0]
+
+    def test_chain_goes_through_the_object_to_the_call_that_made_it(self):
+        chain = self.chain("""\
+            class Account:
+                def __init__(self, owner, balance=None):
+                    self.owner = owner
+                    self.balance = balance
+                def deposit(self, amount):
+                    self.balance += amount
+            accounts = {"a": Account("Asha", 10)}
+            accounts["r"] = Account("Ravi")
+            for key in accounts:
+                accounts[key].deposit(5)
+            """)
+        self.assertEqual([link["value"] for link in chain], ["self.balance = None", "balance = None"])
+        self.assertEqual([link["rest"][0] for link in chain],
+                         ["4: self.balance = balance", '8: accounts["r"] = Account("Ravi")'])
+
+    def test_changed_object_still_leads_to_what_it_was_before(self):
+        chain = self.chain("class A: pass\na = A()\na.x = 1\na.y = 2\nb = [a]\nb.z\n", "a")
+        self.assertEqual(chain[0]["rest"], ["4: a.y = 2", "a = A('x': 1)"])
+
+    def test_crash_on_setting_an_attribute_starts_at_the_object(self):
+        for crash in ("order.total = 5", "order.total += 5", "del order.total", "n = 1; order.total = n"):
+            self.assertEqual(self.first(f"order = None\n{crash}\n"), ("order = None", "1: order = None"))
+            chain = self.chain(f"order = None\ndef f():\n    {crash}\nf()\n")
+            self.assertEqual(chain[0]["value"], "order = None", crash)
+        self.assertEqual(self.first("class A: pass\na = A()\na.b = None\na.b.c = 1\n"), ("a.b = None", "3: a.b = None"))
+
+    def test_object_is_no_input_of_an_argument_or_a_new_attribute(self):
+        source = "class A: pass\ndef f(x):\n    return x + 1\na = A()\nn = None\na.y = f(n)\n"
+        self.assertEqual([link["value"] for link in self.chain(source)], ["x = None", "n = None"])
+
+    def test_objects_of_one_class_are_kept_apart(self):
+        source = "class A: pass\na = A()\nb = A()\na.x = None\nb.x = None\n"
+        self.assertEqual(self.first(source + "a.x + 1\n"), ("a.x = None", "4: a.x = None"))
+        self.assertEqual(self.first(source + "b.x + 1\n"), ("b.x = None", "5: b.x = None"))
+
+    def test_new_object_in_the_memory_of_an_old_one_inherits_nothing(self):
+        chain = self.chain("""\
+            class A: pass
+            for i in range(50):
+                a = A()
+                if i % 2 == 0:
+                    a.x = None
+                else:
+                    setattr(a, "x", None)
+                    a.x == 1
+            a = A()
+            setattr(a, "x", None)
+            a.x + 1
+            """)
+        self.assertTrue(chain[0]["value"].startswith("a = A("), chain[0])
+        self.assertIn("changed while this line ran", chain[0]["why"])
+
+    def test_change_by_other_means_is_not_credited_to_the_old_line(self):
+        for change in ('setattr(a, "x", None)', 'a.__dict__["x"] = None', "vars(a).update(x=None)"):
+            value, line = self.first(f"class A: pass\na = A()\na.x = 1\n{change}\na.x + 1\n")
+            self.assertEqual((value, line), ("a = A('x': None)", f"4: {change}"))
+
+    def test_change_inside_a_stored_list(self):
+        value, line = self.first("class A: pass\na = A()\na.x = []\na.x.append(None)\na.x[0] + 1\n")
+        self.assertEqual((value, line), ("a = A('x': [None])", "4: a.x.append(None)"))
+
+    def test_name_that_moves_to_another_object_in_the_same_line(self):
+        value, line = self.first("""\
+            class Node:
+                def __init__(self):
+                    self.next = None
+            tail = Node()
+            tail.next = tail = Node()
+            tail.next.value
+            """)
+        self.assertEqual((value, line), ("tail.next = None", "3: self.next = None"))
+
+    def test_failed_assignment_is_not_credited(self):
+        source = "class A: pass\na = A()\na.x = None\ntry:\n    a.x = 1 / 0\nexcept ZeroDivisionError:\n    pass\na.x + 1\n"
+        self.assertEqual(self.first(source), ("a.x = None", "3: a.x = None"))
+
+    def test_comprehension_name_is_not_the_outer_object(self):
+        chain = self.chain("class A: pass\na = A()\na.x = None\nb = A()\nb.x = 1\nys = [a.x for a in [b]]\nys[0].y\n")
+        self.assertNotIn("a.x = None", chain[0]["rest"])
+
+    def test_property_and_slots_fall_back_to_the_object(self):
+        source = """\
+            class A:
+                {}
+            a = A()
+            a.x = None
+            a.x + 1
+            """
+        slots = self.chain(textwrap.dedent(source).format('__slots__ = ("x",)'))
+        self.assertTrue(slots[0]["value"].startswith("a = <A"), slots[0])
+        prop = self.chain(textwrap.dedent(source).format("x = property(lambda s: None, lambda s, v: None)"))
+        self.assertEqual(prop[0]["value"], "a = A()")
+
+    def test_annotation_alone_sets_nothing(self):
+        source = "class A: pass\na = A()\na.x = None\na.x: int\na.x + 1\n"
+        self.assertEqual(self.first(source), ("a.x = None", "3: a.x = None"))
+
+    def test_object_and_attribute_on_one_line_are_both_offered(self):
+        chain = self.chain("class A: pass\na = A()\na.x = 2\ny = (a, a.x)\ny.z\n")
+        self.assertEqual(chain[0]["rest"], ["4: y = (a, a.x)", "a = A('x': 2)", "a.x = 2"])
+
+    def test_attribute_of_an_object_that_allows_no_weak_reference(self):
+        self.record("error = ValueError()\nerror.x = None\nprint(error.x)\n")
+        self.assertEqual((self.process.returncode, self.process.stdout), (0, "None\n"))
+
+    def test_script_code_never_runs_and_objects_still_die_on_time(self):
+        self.record("""\
+            class A:
+                def __getattribute__(self, name):
+                    print("get", name)
+                    return object.__getattribute__(self, name)
+                def __hash__(self): print("hash")
+                def __eq__(self, other): print("eq")
+                def __del__(self): print("gone")
+            a = A()
+            a.x = 1
+            a.x
+            a = None
+            print("end")
+            """)
+        self.assertEqual(self.process.stdout, "get x\ngone\nend\n")
+
+
 class SourceAnalysis(unittest.TestCase):
     def statement(self, source):
         return statements_by_line(ast.parse(source))[1]
@@ -450,9 +590,12 @@ class SourceAnalysis(unittest.TestCase):
         self.assertEqual(self.statement("for a in b:\n    c = d").reads, ["b"])
 
     def test_uncertain_arguments(self):
+        def f(x):
+            pass
         for call in ("f(*a)", "f(**a)", "f(a) + f(b)", "Base.f(me, a)", "g(a)", "f(a); b = 1"):
             values = {"a": 1.5, "b": 2.5, "me": 3.5}
-            self.assertEqual(argument_reads(self.statement(call), ("f",), ("x",), values, {"x": values["a"]}), {}, call)
+            self.assertEqual(argument_reads(self.statement(call), f.__code__, values, {"x": values["a"]}), {}, call)
+        self.assertEqual(argument_reads(self.statement("f(a)"), f.__code__, values, {"x": values["a"]}), {"x": ("a",)})
 
 
 class SprintRules(unittest.TestCase):
