@@ -8,7 +8,7 @@ people find it by adding `print()` everywhere. Run the script with Backstory ins
 
 Code Olympics Winter 2026, **Sprint** lane: 300 counted lines, Python standard library only.
 
-Live demo: [a crash](link) and [a wrong total without a crash](link)
+Live demo: [a crash](https://harini-vm.github.io/code-olympics/) and [a wrong total without a crash](https://harini-vm.github.io/code-olympics/cart.html)
 
 ![The page for a crash. Yellow numbers in the code mark each step of the trail back to the cause.](docs/page.png)
 
