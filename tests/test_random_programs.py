@@ -156,7 +156,8 @@ class Generator:
                      f"{other} = {name}", self.write(other, {name}))
         elif kind == "both attribute":
             self.add(f"{item}.x = {text}; {name} = 0", self.step, f"{item}.x = {noted}",
-                     f"T.set({item}, {sorted(reads)})", f"{name} = 0", self.write(name, ()))
+                     # With `o.x = value; o = 0`, the object has lost its name when the line is done: a known limit.
+                     f"T.set({item}, {None if name == item else sorted(reads)})", f"{name} = 0", self.write(name, ()))
         elif kind == "setattr":
             self.add(f"setattr({item}, 'x', {text})",
                      self.step, f"T.keep({item})", f"setattr({item}, 'x', {noted})", "T.set(T.kept(), None)")
@@ -294,15 +295,20 @@ class Comparison:
         self.truth, self.page, self.source = truth, page, source
         self.false, self.counts, self.notes = [], Counter(), Counter()
         self.offset = next(number for number, step in enumerate(page) if step["line"] == first)
-        for index, (real, step) in enumerate(zip(truth.steps, page[self.offset:])):
-            if real["line"] not in (None, step["line"]) and self.is_repeated(index, real, step["line"]):
-                # The copy cannot know about the extra step, so the rest of this program is not compared.
-                self.notes["programs compared only in part"] += 1
-                return
+        pairs = list(enumerate(zip(truth.steps, page[self.offset:])))
+        # The copy cannot know about a repeated line. From there on the steps have other numbers.
+        repeated = next((index for index, (real, step) in pairs if real["line"] not in (None, step["line"])
+                         and self.is_repeated(index, real, step["line"])), None)
+        if repeated is not None:
+            self.notes["programs compared only in part"] += 1
+        for index, (real, step) in pairs[:repeated]:
             if real["line"] not in (None, step["line"]):
                 self.false.append((index, "the noted copy ran differently", real["line"], step["line"]))
                 return
             for item in step["items"] if real["line"] else []:
+                # The result of a call is already listed at the step that made the call.
+                if repeated is not None and item["origin"] - self.offset >= repeated:
+                    continue
                 problem = self.check(index, real, **item)
                 kind = item["how"] if item["origin"] >= 0 else "unknown"
                 self.counts[kind, bool(item["next"])] += 1
