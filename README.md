@@ -74,6 +74,7 @@ On the page:
 - Click any value to ask "Why?" about it.
 - Drag the slider, or use the left and right arrow keys, to go back and forward in time.
 - Click a line in the chain to jump to that moment.
+- The yellow numbers in the code show the same chain: 1 is the line behind the first link, and so on.
 
 **A recording contains your script and its values, which can include passwords or personal data. Check a page before you
 share it.** The page itself makes no network requests.
@@ -84,9 +85,27 @@ Backstory follows a value by itself only when the line leaves one possible sourc
 
 - A line read several values: it lists them all, and you pick one.
 - A list, dictionary or object changed in place: it names the line and shows what that line used.
-- `f(*values)`, or a function called by library code: it says that the source is not certain.
+- `f(*values)`, or a function called by library code: it says that the source is not certain, lists what the line
+  used, and follows nothing by itself.
 - An attribute was set in a way that the code does not show, such as `setattr`: it follows the whole object instead.
 - The value came from a closure, or from before the recording starts: it says that it did not see it.
+
+**This was checked with random programs.** `tests/test_random_programs.py` writes programs with loops, functions,
+objects, errors and comprehensions. Each one runs twice: under Backstory, and as a copy that writes down for itself
+which step set each variable. Then every answer that the page can give is compared with that truth:
+
+```
+python tests/test_random_programs.py 5000 1200000
+```
+
+The last run used 10,000 new programs, 5,000 on Python 3.12 and 5,000 on Python 3.11 (there with the start number
+1300000). Result: 892,295 answers, 0 false. Another 32 answers fell under a known limit, where an equal value was set
+again (see [Limits](#limits)). 3 programs could be compared only in part, because Python reported one of their lines
+twice.
+
+The check was worth it: in an earlier version (commit `b6b5d3b`), 86 of the first 200 programs had a false answer on
+Python 3.12, and 25 on Python 3.11. The tests written by hand had missed them. It can only find mistakes in the kinds of
+code that it writes, so it is strong evidence and not a proof.
 
 ## Run the tests
 
@@ -95,8 +114,8 @@ python -m unittest discover tests
 python sprint_count.py
 ```
 
-The tests that check cause chains run the page's real JavaScript in Node.js. Without Node.js they are skipped, and the
-others still run.
+This also checks 150 random programs. The tests that check cause chains run the page's real JavaScript in Node.js.
+Without Node.js they are skipped, and the others still run.
 
 ## How it works
 
@@ -125,14 +144,18 @@ Main decisions:
 
 - It records one file. Calls into other modules count as part of the line that made them.
 - It records only the main thread.
-- It is slow. A script with many loops (120,000 steps) took 1.74 seconds instead of 0.05, about 35 times longer. More
-  variables make it slower still. The first sample took 0.09 instead of 0.05 seconds. (Windows 11, Python 3.12, median
+- It is slow. A script with many loops (120,000 steps) took about 2 seconds instead of 0.06, over 30 times longer. More
+  variables make it slower still. The first sample took 0.12 instead of 0.06 seconds. (Windows 11, Python 3.12, median
   of 5 runs.)
 - It follows `item.price`, but not longer paths such as `shop.item.price`, or single entries such as `prices["tea"]`.
   For those it follows `shop.item` or `prices`. Objects with `__slots__` and properties count as a whole too.
 - It notices changes by comparing text. A change inside the hidden part of a shortened value (marked with `…`) goes
-  unnoticed, and so does anything that sets the same value again without a visible assignment, such as `setattr`.
-- Several statements on one line cannot be told apart, so the page only says that the value changed there.
+  unnoticed, and so does anything that sets an equal value again in a way that the line does not show, such as
+  `setattr`, `o.x, o = value, o`, or `o.x = value; o = 0`.
+- Several statements on one line cannot be told apart, so the page says that the value "may have been set" there. The
+  same goes for a line with `:=`, which Python can skip. Nothing is followed automatically from such lines.
+- If a function uses a global variable and also a comprehension with a loop variable of the same name, the global is not
+  shown in that function.
 - It expects methods to call their first parameter `self` or `cls`.
 
 ## What is new here, and what is not

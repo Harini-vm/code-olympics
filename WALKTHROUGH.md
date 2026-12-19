@@ -54,8 +54,12 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 - `own_nodes` collects the parts of one statement. For an `if` or `for` it takes only the header, not the body.
 - `paths` gives `item.price` as one name, so that it can be followed separately from `item`.
 - `Statement` stores the facts about one statement: the names it reads, the names it writes, and its kind, such as
-  `Return`. `item.price = 5` also uses `item`: if `item` is `None`, this line crashes. `objects` stores that.
-- `statements_by_line` makes a table from line number to statement. Two statements on one line get the kind `Several`.
+  `Return`, in `kinds`. `item.price = 5` also uses `item`: if `item` is `None`, this line crashes. `objects` stores
+  that. `how` is `set` if the statement surely sets its names, and `changed` if that is not certain.
+- In `[item for item in items]`, the name `item` exists only inside the brackets. `private` and `hidden` keep it apart
+  from a variable with the same name.
+- `statements_by_line` makes a table from line number to statement. Two statements on one line are merged into one that
+  has both kinds, and its `direct` is `None`: from then on it is not certain which of them did what.
 - `argument_reads` matches the arguments of a call with the parameters of the function. If anything is unclear, such as
   `*args` or two calls to the same function, it returns nothing. It also compares the real values: if `budget` in the
   caller is not the same object as `limit` in the function, the match was wrong.
@@ -68,6 +72,8 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 - `on_line` adds a step *before* each line runs. So what a line did becomes visible at the next step.
 - `on_exception` remembers where the latest exception first appeared. The page opens there.
 - `on_return` hands the result to the calling line, as `parse_amount() at step 26`.
+- `locals_of` gives the variables of a running function. At the top level of a script it uses the globals instead,
+  because on Python 3.12 the other list can be wrong after a comprehension.
 - `observe` compares each variable with its last known text. If the finished line writes that name, the line is the
   origin. If not, `unexplained` decides: an argument, a closure, or a change in place.
 - `observe_attribute` does the same for `item.price`, with one note per object. It holds the object by a *weak
@@ -87,7 +93,8 @@ is JSON. Every `<` in it is escaped, so a script that contains `</script>` canno
 
 - `make` creates one element of the page. `valueButton` makes a value that you can click.
 - `explain` answers "why?" for one value: the step it came from, what that line read, and the next value to follow.
-- `showChain` repeats `explain` until there is no single next value.
+- `showChain` repeats `explain` until there is no single next value. It also puts the number of each link next to its
+  line in the code.
 - `show` draws one step.
 
 ## Questions a judge may ask
@@ -101,7 +108,9 @@ smaller, builds a clickable chain for any recorded value, and puts "I don't know
 **How do you know that a chain is right?** It uses two sources: the code says what a line can read and write, and the
 recording says what really happened. They have to agree. Many tests try to trick it into a false answer, for example
 with a loop that never runs, a `next()` that fails, two variables with the same value, or an attribute changed by
-`setattr`.
+`setattr`. And a random check writes thousands of programs and compares every answer with the truth. The truth
+comes from a second copy of each program, which writes down for itself where every value came from. The README has the
+numbers.
 
 **What does it do when it is not sure?** It lists every possible input, or says that the source is not certain.
 
@@ -113,5 +122,14 @@ It is a tool for a run that crashes, not for production.
 **What was the hardest bug?** The first version followed an input if it had the same value as the result. In
 `c = a - b` with `5 - 0` it claimed that `c` came from `a` alone. Now it follows a value only if there is one possible
 source.
+
+**What did the random check find?** Mistakes that no test by hand had caught. Three examples:
+
+- On Python 3.12, reading the variables of a script after a comprehension could give wrong values, only because
+  Backstory was watching.
+- If `a` and `z` are names of the same object, `z.x = None` also sets `a.x`, but the page could still name the older
+  line for `a.x`.
+- In `y = f(*[None])`, the page could explain the argument by the result of the same call, then the result by the
+  argument, and so on for ever. The browser tab would freeze. Now an unclear argument is never followed automatically.
 
 **What would you add next?** Several files, and single entries of a dictionary, such as `prices["tea"]`.
