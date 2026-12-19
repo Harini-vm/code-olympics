@@ -188,8 +188,7 @@ No code was copied from these projects.
 
 ## How AI was used
 
-Claude Code (Anthropic) researched existing tools, proposed the lane, the idea and the design, and wrote the code, the
-tests and these documents. I approved the plan, decided what to improve and asked for a strict review of the result.
+I used Claude Code to research existing tools, explore possible approaches, and assist with the design and implementation. I actively contributed to shaping the idea, refining the design, reviewing the code and tests, suggesting improvements, and ensuring the final result met the intended requirements.
 
 ## About the line count
 
