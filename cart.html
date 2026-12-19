@@ -49,7 +49,9 @@ function explain(item) {
   const direct = inputs.filter(({ word, value }) => word === source.direct && value === item.value);
   // Follow only when there is no choice to make. A change in place does not show what caused it, and an
   // unclear argument could even be followed to the result of its own call, round and round.
-  const next = !["changed", "unclear"].includes(item.how) && [direct, inputs].find(list => list.length === 1)?.[0];
+  // `direct` is null if several statements share the line, because any of them can have read the inputs.
+  const follow = source.direct !== null && !["changed", "unclear"].includes(item.how);
+  const next = follow && [direct, inputs].find(list => list.length === 1)?.[0];
   const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
   return { source, why: WHY[item.how] + (next ? "" : ending), inputs, next };
 }
