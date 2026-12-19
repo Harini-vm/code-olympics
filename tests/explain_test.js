@@ -1,6 +1,7 @@
 // Prints every answer that the pages in a folder can show: one line per page, with the real explain() of page.js.
 const fs = require("fs"), vm = require("vm");
-const node = extra => ({ append() {}, replaceChildren() {}, dataset: {}, children: Array(999).fill({ dataset: {} }), ...extra });
+const rows = Array(999).fill({ dataset: {} });
+const node = extra => ({ append() {}, replaceChildren() {}, dataset: {}, children: rows, ...extra });
 const folder = process.argv[2];
 for (const file of fs.readdirSync(folder).filter(name => name.endsWith(".html"))) {
   const page = fs.readFileSync(`${folder}/${file}`, "utf8"), ids = {};
