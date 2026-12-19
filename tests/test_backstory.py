@@ -295,7 +295,7 @@ class Why(Case):
     def test_two_inputs_are_offered_and_not_guessed(self):
         chain = self.chain("a = 2\nb = 3\nc = a + b\nc.x\n")
         self.assertEqual(self.words(chain), ["c = 5"])
-        self.assertIn("Pick a value", chain[0]["why"])
+        self.assertIn("look wrong? Click it", chain[0]["why"])
         self.assertEqual(chain[0]["rest"], ["3: c = a + b", "a = 2", "b = 3"])
 
     def test_equal_value_is_not_taken_for_the_cause(self):

@@ -34,7 +34,7 @@ function explain(item, canFollow = true) {
   // `direct` is null if several statements share the line, because any of them can have read the inputs.
   const follow = canFollow && source.direct !== null && !["changed", "unclear"].includes(item.how);
   const next = follow && [direct, inputs].find(list => list.length === 1)?.[0];
-  const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
+  const ending = inputs.length ? " Does one of these look wrong? Click it:" : " The trail ends here.";
   return { source, why: WHY[item.how] + (next ? "" : ending), inputs, next };
 }
 

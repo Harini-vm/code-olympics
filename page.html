@@ -6,13 +6,13 @@
   pre, button, strong { font-family: monospace; font-size: 14px; overflow-wrap: anywhere; border-radius: 6px; }
   pre { height: 60vh; overflow: auto; position: relative; white-space: pre-wrap; background: #17212e; color: #dbe4ee; }
   button, li { background: #fff; border: 1px solid #bcd; text-align: left; padding: 4px 8px; margin: 4px; }
-  .now { background: #8c2f28; }
+  .now { background: #2b5797; }
   [data-links*=" "]::after, li button:first-of-type { content: attr(data-links) " "; background: #fd6; color: #17212e; }
 </style>
-<h1 id="headline" style="font-size: 24px; color: #b3261e"></h1>
+<h1 id="headline" style="font-size: 24px"></h1>
 <input id="slider" type="range" aria-label="Step" style="width: 100%" oninput="show(+value)" autofocus>
 <main><div><pre id="code"></pre><b id="place"></b><div id="values"></div></div>
-<div><h2>Why?</h2>Click a value to see its source, or a yellow line to go there.<ol id="chain"></ol></div></main>
+<div><h2>Where did this value come from?</h2>Read down from 1. Click any value or line.<ol id="chain"></ol></div></main>
 <p>… marks shortened values, where changes can go unnoticed. Check for private data before sharing.</p>
 <script type="application/json" id="recording">{{recording}}</script>
 <script>{{code}}</script>

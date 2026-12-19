@@ -78,7 +78,7 @@ python backstory.py your_script.py its arguments
 
 On the page:
 
-- Click any value to ask "Why?" about it.
+- Click any value to see where it came from.
 - Drag the slider, or use the left and right arrow keys, to go back and forward in time.
 - Click a yellow line in the chain to jump to that moment.
 - The yellow numbers in the code show the same chain: 1 is the line behind the first link, and so on.
@@ -134,7 +134,7 @@ Without Node.js they are skipped, and the others still run.
 | `causes.py` | **Trace back.** Reads the source with `ast` to learn which names each statement reads and writes. |
 | `describe.py` | Turns any value into short text. |
 | `backstory.py` | Runs the script and writes the page. |
-| `page.html`, `page.js` | **Show.** The slider and the "Why?" chain. |
+| `page.html`, `page.js` | **Show.** The slider and the chain of sources. |
 
 [WALKTHROUGH.md](WALKTHROUGH.md) explains each part in plain language.
 
