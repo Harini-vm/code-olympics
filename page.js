@@ -18,8 +18,8 @@ const valueButton = item => make("button", `${item.name} = ${item.value}`, () =>
 const valuesOf = step => Object.entries(step.vars).map(([name, index]) =>
   ({ name, word: name.split(" ")[0], ...data.variables[index] }));
 
-/** One link of the chain: the step a value came from, what went into it, and which to follow. */
-function explain(item) {
+/** One link of the chain: the step a value came from, what went into it, and which to follow by itself. */
+function explain(item, canFollow = true) {
   const source = stepAt(item.origin);
   if (!source) return { why: "It was set outside the part that Backstory recorded. The trail ends here.", inputs: [] };
   // If the origin of `item.price` is not known, `item` is the input.
@@ -32,7 +32,7 @@ function explain(item) {
   // Follow only when there is no choice to make. A change in place does not show what caused it, and an
   // unclear argument could even be followed to the result of its own call, round and round.
   // `direct` is null if several statements share the line, because any of them can have read the inputs.
-  const follow = source.direct !== null && !["changed", "unclear"].includes(item.how);
+  const follow = canFollow && source.direct !== null && !["changed", "unclear"].includes(item.how);
   const next = follow && [direct, inputs].find(list => list.length === 1)?.[0];
   const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
   return { source, why: WHY[item.how] + (next ? "" : ending), inputs, next };
@@ -41,14 +41,15 @@ function explain(item) {
 function showChain(item) {
   byId("chain").replaceChildren();
   for (const line of byId("code").children) line.dataset.links = "";
-  while (item) {
-    const { source, why, inputs, next } = explain(item), { origin } = item, row = make("li", "");
+  // Stops after 25 links, because the chain of an endless recursion would fill the page.
+  for (let number = 1; item; number++) {
+    const { source, why, inputs, next } = explain(item, number < 25), { origin } = item, row = make("li", "");
     row.append(make("strong", `${item.name} = ${item.value}`), make("div", why));
     if (source) row.append(make("button", `${source.line}: ${data.lines[source.line - 1]}`, () => show(origin)));
     row.append(...inputs.filter(input => input !== next).map(valueButton));
     byId("chain").append(row);
     // Marks the line in the code with the number of this link.
-    if (source) byId("code").children[source.line - 1].dataset.links += ` ${byId("chain").children.length}`;
+    if (source) byId("code").children[source.line - 1].dataset.links += ` ${number}`;
     item = next;
   }
 }
@@ -64,9 +65,10 @@ function show(number) {
 }
 
 byId("headline").textContent = data.headline;
-byId("code").append(...data.lines.map((line, index) => make("div", `${index + 1}`.padStart(4) + `  ${line}`)));
+byId("code").append(...data.lines.map((line, index) => make("div", `${index + 1}`.padStart(4) + `  ${line}  `)));
 const slider = Object.assign(byId("slider"), { min: data.oldest, max: data.oldest + data.steps.length - 1 });
 // Long cleanup code can push the crash out of the recording. Then show the oldest step that is left.
 show(Math.max(data.start, data.oldest));
 const used = explain({ origin: data.start }).inputs;
-showChain(used.find(item => item.value === "None") || used[0]);
+// Most surprises in Python are a None, alone or inside another value. This only picks where to start.
+showChain(used.find(item => item.value === "None") || used.find(item => item.value.includes("None")) || used[0]);

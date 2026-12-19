@@ -6,6 +6,7 @@ import json
 import sys
 import traceback
 import types
+import webbrowser
 from pathlib import Path
 
 from causes import statements_by_line
@@ -31,9 +32,8 @@ def build_page(recorder, source, headline, error):
     for step in recorder.steps:
         step["vars"] = {name: table.setdefault(value, len(table)) for name, value in step["vars"].items()}
     start = recorder.error_step if error and error is recorder.error else recorder.count - 1
-    data = json.dumps({
-        "headline": headline, "lines": source.split("\n"), "variables": [value._asdict() for value in table],
-        "steps": list(recorder.steps), "start": start, "oldest": recorder.count - len(recorder.steps)})
+    data = json.dumps(dict(headline=headline, lines=source.split("\n"), variables=[value._asdict() for value in table],
+                           steps=list(recorder.steps), start=start, oldest=recorder.count - len(recorder.steps)))
     page, code = (Path(__file__).with_name(name).read_text("utf-8") for name in ("page.html", "page.js"))
     # "<" is escaped so that a script containing "</script>" cannot break out of the data block.
     return page.replace("{{code}}", code).replace("{{recording}}", data.replace("<", "\\u003c"))
@@ -55,6 +55,8 @@ def main():
     output = Path(script.stem + ".backstory.html").resolve()
     output.write_text(build_page(recorder, source, headline, error), "utf-8")
     print(f"backstory: {headline}, {recorder.count:,} steps\n{output.as_uri()}", file=sys.stderr)
+    if sys.stderr.isatty():  # a person is watching, not a test or another program
+        webbrowser.open(output.as_uri())
     sys.exit(error.code if isinstance(error, SystemExit) else bool(error))
 
 

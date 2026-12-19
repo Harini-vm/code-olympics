@@ -329,6 +329,23 @@ class Why(Case):
         self.assertIn("without a return", chain[1]["why"])
         self.assertEqual(chain[1]["rest"], ["2: b = a"])
 
+    def test_call_inside_a_comprehension(self):
+        # The None comes from `data`. Python 3.12 runs the comprehension inside the line, and 3.11 as a function.
+        chain = self.chain("def half(n):\n    return n / 2\ndata = [4, None]\nbonus = 0\n"
+                           "print([half(x if x is None else x + bonus) for x in data])\n")
+        self.assertEqual(chain[0]["value"], "n = None")
+        self.assertIn("data = [4, None]", chain[0]["rest"])
+        self.assertNotIn("bonus = 0", self.words(chain))
+
+    def test_opens_at_a_none_inside_an_object(self):
+        chain = self.chain("class Item:\n    def __init__(self, cost):\n        self.cost = cost\n"
+                           "total = 0\nitem = Item(None)\nitems = [item]\ntotal += 2 * items[0].cost\n")
+        self.assertEqual(chain[0]["value"], "items = [Item('cost': None)]")
+
+    def test_long_chain_stops_and_can_go_on(self):
+        chain = self.chain("def down(n):\n    return 1 / n if n == 0 else down(n - 1)\ndown(40)\n")
+        self.assertEqual((len(chain), chain[-1]["value"], chain[-1]["rest"][-1]), (25, "n = 24", "n = 25"))
+
     def test_two_statements_on_the_last_line(self):
         chain = self.chain("def f(p):\n    q = p; r = 0\nx = f(5)\nx + 1\n")
         self.assertIn("without a return", chain[1]["why"])

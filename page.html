@@ -1,19 +1,18 @@
 <!DOCTYPE html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Backstory</title>
+<meta name="viewport" content="width=device-width"><title>Backstory</title>
 <style>
   :root { font: 16px/1.5 system-ui, sans-serif; background: #f3f5f9; color: #1c2733; padding: 8px 16px; }
   main { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
-  pre, button, strong { font: 14px/1.7 ui-monospace, monospace; overflow-wrap: anywhere; border-radius: 6px; }
+  pre, button, strong { font-family: monospace; font-size: 14px; overflow-wrap: anywhere; border-radius: 6px; }
   pre { height: 60vh; overflow: auto; position: relative; white-space: pre-wrap; background: #17212e; color: #dbe4ee; }
-  button { background: #fff; border: 1px solid #b4c0cd; text-align: left; padding: 2px 8px; margin: 3px 6px 3px 0; }
+  button, li { background: #fff; border: 1px solid #bcd; text-align: left; padding: 4px 8px; margin: 4px; }
   .now { background: #8c2f28; }
-  [data-links*=" "]::after { content: attr(data-links) " "; background: #ffd166; color: #17212e; margin-left: 12px; }
+  [data-links*=" "]::after, li button:first-of-type { content: attr(data-links) " "; background: #ffd166; color: #17212e; }
 </style>
 <h1 id="headline" style="font-size: 24px; color: #b3261e"></h1>
 <input id="slider" type="range" aria-label="Step" style="width: 100%" oninput="show(+value)" autofocus>
 <main><div><pre id="code"></pre><b id="place"></b><div id="values"></div></div>
-<div><h2>Why?</h2><ol id="chain"></ol></div></main>
+<div><h2>Why?</h2>Click a value to see its source, or a yellow line to go there.<ol id="chain"></ol></div></main>
 <p>… marks shortened values, where changes can go unnoticed. Check for private data before sharing.</p>
 <script type="application/json" id="recording">{{recording}}</script>
 <script>{{code}}</script>

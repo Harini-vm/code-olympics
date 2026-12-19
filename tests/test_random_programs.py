@@ -31,6 +31,7 @@ class Generator:
         self.random = random.Random(seed)
         self.plain, self.noted = PREAMBLE.splitlines(), PREAMBLE.splitlines()
         self.depth, self.callable, self.parameters = 0, [], {}
+        self.loops = {}  # the variable of a comprehension, and the variable that it loops over
         for name in "fg":
             self.function(name)
         self.first = len(self.plain) + 1
@@ -86,15 +87,17 @@ class Generator:
             return text, text, set()
         if choice < 0.35:
             text = self.random.choice(["o", "o2", "p"] if "p" in self.names else ["o", "o2"]) + ".x"
-            return text, text, {text}
+            item = text.split(".")[0]
+            return text, text, {self.loops.get(item, text)}
         if choice < 0.5 and self.callable:
             return self.call()
-        name = self.name()
-        return name, name, {name}
+        name = self.random.choice([self.name(), *self.loops])
+        return name, name, {self.loops.get(name, name)}
 
     def call(self):
         function = self.random.choice(self.callable)
-        parts = [self.atom() for _ in self.parameters[function]]
+        # In a comprehension, an argument can mix the loop variable with others.
+        parts = [self.expression() if self.loops else self.atom() for _ in self.parameters[function]]
         parts = parts[:self.random.choice([1, 2, 2])]
         style = self.random.choice(["plain", "plain", "keyword", "star"])
         names = self.parameters[function]
@@ -128,8 +131,9 @@ class Generator:
         item = self.random.choice(["o", "o2", "p"] if "p" in self.names else ["o", "o2"])
         kind = self.random.choice(["assign"] * 5 + ["attribute"] * 2 + [
             "more", "swap", "twice", "both", "setattr", "append", "comprehension", "for", "if", "if", "try", "call",
-            "alias", "new", "delete", "more attribute", "tuple attribute", "both attribute"])
-        if kind in ("for", "if", "try") and self.depth > 2:
+            "alias", "new", "delete", "more attribute", "tuple attribute", "both attribute",
+            "call in comprehension", "call in comprehension"])
+        if kind in ("for", "if", "try") and self.depth > 2 or kind == "call in comprehension" and not self.callable:
             kind = "assign"
         if kind == "assign":
             self.assign(name, text, noted, reads)
@@ -167,6 +171,14 @@ class Generator:
             # The README names one limit here: a global that shares its name with a loop in the same function.
             other = self.random.choice(sorted(set(self.names) - self.shared))
             self.assign(name, f"[{other} for {other} in {name}]", None, {name})
+        elif kind == "call in comprehension":
+            # A value of the loop variable comes from the list that the loop goes over.
+            other = self.random.choice(sorted(set(self.names) - self.shared))
+            self.loops = {other: name}
+            text, noted, reads = self.call()
+            self.loops = {}
+            self.assign(name, f"[{text} for {other} in [{name}, None]]",
+                        f"[{noted} for {other} in [{name}, None]]", reads | {name})
         elif kind == "call":
             text, noted, _ = self.call() if self.callable else (text, noted, reads)
             self.add(text, self.step, noted)

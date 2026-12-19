@@ -84,13 +84,13 @@ def argument_reads(statement, code, outside, inside):
     calls = [call for call in only(statement.nodes, ast.Call) if call.func in mentions]
     if len(calls) != 1 or len(mentions) != 1 or len(statement.kinds) > 1:
         return {}
-    parameters = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount]
-    names = [name for name in parameters if name not in ("self", "cls")]
+    names = [arg for arg in code.co_varnames[:code.co_argcount + code.co_kwonlyargcount] if arg not in ("self", "cls")]
     given = dict(zip(names, calls[0].args)) | {option.arg: option.value for option in calls[0].keywords}
     for name, argument in given.items():
         passed = outside.get(getattr(argument, "id", None), inside.get(name))
         # `*args` and `**options` hide which argument goes where. Another value proves a wrong match.
         if name is None or isinstance(argument, ast.Starred) or inside.get(name, passed) is not passed:
             return {}
-    reads = {name: names_read(own_nodes(argument)) for name, argument in given.items()}
-    return {name: ("argument", tuple(sorted({*reads.get(name, ())} & {*statement.reads}))) for name in names}
+    reads = dict.fromkeys(names, ()) | {name: tuple(Statement(argument).reads) for name, argument in given.items()}
+    # In `[f(n) for n in data]`, `n` exists only inside the line. Then all that the line read can be the source.
+    return {name: ("argument", read if {*read} <= {*statement.reads} else None) for name, read in reads.items()}
