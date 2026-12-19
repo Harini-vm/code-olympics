@@ -552,6 +552,17 @@ class Attributes(Case):
         prop = self.chain(textwrap.dedent(source).format("x = property(lambda s: None, lambda s, v: None)"))
         self.assertEqual(prop[0]["value"], "a = A()")
 
+    def test_second_name_for_the_same_object(self):
+        source = """\
+            class A: pass
+            a = A()
+            a.x = None
+            z = a
+            z.x = None
+            a.x + 1
+            """
+        self.assertEqual(self.first(source), ("a.x = None", "5: z.x = None"))
+
     def test_annotation_alone_sets_nothing(self):
         source = "class A: pass\na = A()\na.x = None\na.x: int\na.x + 1\n"
         self.assertEqual(self.first(source), ("a.x = None", "3: a.x = None"))

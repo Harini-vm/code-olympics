@@ -136,12 +136,12 @@ class Generator:
         elif kind == "attribute":
             self.add(f"{item}.x = {text}", self.step, f"{item}.x = {noted}", f"T.set({item}, {sorted(reads)})")
         elif kind == "more attribute":
-            self.add(f"{item}.x += {text}", self.step, f"{item}.x += {noted}",
-                     f"T.set({item}, {sorted(reads | {item + '.x'})})")
+            self.add(f"{item}.x += {text}", self.step, f"T.keep({item})", f"{item}.x += {noted}",
+                     f"T.set(T.kept(), {sorted(reads | {item + '.x'})})")
         elif kind == "tuple attribute":
             self.add(f"{item}.x, {name} = {name}, {item}.x", self.step, f"T.keep({item})",
                      f"{item}.x, {name} = {name}, {item}.x",
-                     f"T.set(T.kept, {None if name == item else [name, item + '.x']})",
+                     f"T.set(T.kept(), {None if name == item else [name, item + '.x']})",
                      self.write(name, [name, item + ".x"]))
         elif kind == "more":
             self.add(f"{name} += {text}", self.step, f"{name} += {noted}", self.write(name, reads | {name}))
@@ -159,7 +159,7 @@ class Generator:
                      f"T.set({item}, {sorted(reads)})", f"{name} = 0", self.write(name, ()))
         elif kind == "setattr":
             self.add(f"setattr({item}, 'x', {text})",
-                     self.step, f"setattr({item}, 'x', {noted})", f"T.set({item}, None)")
+                     self.step, f"T.keep({item})", f"setattr({item}, 'x', {noted})", "T.set(T.kept(), None)")
         elif kind == "append":
             self.add(f"{name}.append({text})", self.step, f"{name}.append({noted})")
         elif kind == "comprehension":
@@ -243,7 +243,11 @@ class Truth:
         self.frames[0 if shared else -1].pop(name, None)
 
     def keep(self, item):
-        self.kept = item
+        """Remember the object for later in this line, where its variable can be gone already."""
+        self.frames[-1]["kept"] = item
+
+    def kept(self):
+        return self.frames[-1]["kept"]
 
     def set(self, item, reads):
         self.alive.append(item)

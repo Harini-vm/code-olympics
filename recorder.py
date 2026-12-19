@@ -95,7 +95,8 @@ class Recorder:
         """Look at the variables now that the previous statement is done. Note who set each one."""
         finished = call.statement
         written = finished.writes if not call.raising and finished.loop_body in (None, frame.f_lineno) else set()
-        used = sorted(written.union(upcoming.reads, upcoming.objects))
+        # The written names come first: `a.x = 1` also sets `b.x` if both are names of the same object.
+        used = sorted(written) + upcoming.reads + upcoming.objects
         names = {name.split(".")[0] for name in used} & (frame.f_globals.keys() - frame.f_code.co_varnames)
         local, result = locals_of(frame), {}
         values = {name: frame.f_globals[name] for name in sorted(names)} | local
