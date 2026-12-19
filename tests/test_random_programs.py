@@ -109,7 +109,8 @@ class Generator:
 
     def expression(self):
         first, second, third = self.atom(), self.atom(), self.atom()
-        shape = self.random.choice(["{0}", "{0}", "{0}", "{0} + {1}", "{0} or {1}", "{0} if {2} else {1}", "[{0}, {1}]"])
+        shape = self.random.choice(
+            ["{0}", "{0}", "{0}", "{0} + {1}", "{0} or {1}", "{0} if {2} else {1}", "[{0}, {1}]"])
         used = [part for index, part in enumerate((first, second, third)) if f"{{{index}}}" in shape]
         texts = [shape.format(*(part[index] for part in (first, second, third))) for index in (0, 1)]
         return *texts, set().union(*(part[2] for part in used))
@@ -139,7 +140,8 @@ class Generator:
                      f"T.set({item}, {sorted(reads | {item + '.x'})})")
         elif kind == "tuple attribute":
             self.add(f"{item}.x, {name} = {name}, {item}.x", self.step, f"T.keep({item})",
-                     f"{item}.x, {name} = {name}, {item}.x", f"T.set(T.kept, {None if name == item else [name, item + '.x']})",
+                     f"{item}.x, {name} = {name}, {item}.x",
+                     f"T.set(T.kept, {None if name == item else [name, item + '.x']})",
                      self.write(name, [name, item + ".x"]))
         elif kind == "more":
             self.add(f"{name} += {text}", self.step, f"{name} += {noted}", self.write(name, reads | {name}))
@@ -156,7 +158,8 @@ class Generator:
             self.add(f"{item}.x = {text}; {name} = 0", self.step, f"{item}.x = {noted}",
                      f"T.set({item}, {sorted(reads)})", f"{name} = 0", self.write(name, ()))
         elif kind == "setattr":
-            self.add(f"setattr({item}, 'x', {text})", self.step, f"setattr({item}, 'x', {noted})", f"T.set({item}, None)")
+            self.add(f"setattr({item}, 'x', {text})",
+                     self.step, f"setattr({item}, 'x', {noted})", f"T.set({item}, None)")
         elif kind == "append":
             self.add(f"{name}.append({text})", self.step, f"{name}.append({noted})")
         elif kind == "comprehension":
@@ -203,11 +206,11 @@ class Generator:
 
 
 def freeze(value, level=0):
-    """The content of a value, to notice a change in place."""
-    if isinstance(value, list):
-        return [freeze(part, level + 1) for part in value] if level < 3 else "deep"
+    """The content of a value, as deep as describe.py shows it: at the last level only the size."""
     if type(value).__name__ == "A":
-        return {name: freeze(part, level + 1) for name, part in vars(value).items()} if level < 3 else "deep"
+        return "A", list(vars(value)), freeze(list(vars(value).values()), level)
+    if isinstance(value, list):
+        return [freeze(part, level + 1) for part in value] if level < 3 else len(value)
     return repr(value)
 
 
@@ -223,8 +226,9 @@ class Truth:
         names = {name: value for name, value in {**self.module, **variables}.items() if name in NAMES}
         self.alive.append(names)
         writers = {**self.frames[0], **self.frames[-1]}
-        self.steps.append(dict(line=line, writers=writers, arguments=self.frames[-1].get("arguments"),
-                               owner=id(self.frames[-1]), objects=dict(self.objects),
+        self.steps.append(dict(number=len(self.steps), line=line, writers=writers,
+                               arguments=self.frames[-1].get("arguments"), owner=id(self.frames[-1]),
+                               objects=dict(self.objects),
                                ids={name: id(value) for name, value in names.items()},
                                content={name: freeze(value) for name, value in names.items()}))
 
@@ -282,11 +286,15 @@ class Truth:
 class Comparison:
     """Compares each answer of one page with the truth, and collects the false ones."""
 
-    def __init__(self, truth, page, first):
-        self.truth, self.page = truth, page
-        self.false, self.counts = [], Counter()
+    def __init__(self, truth, page, first, source):
+        self.truth, self.page, self.source = truth, page, source
+        self.false, self.counts, self.notes = [], Counter(), Counter()
         self.offset = next(number for number, step in enumerate(page) if step["line"] == first)
         for index, (real, step) in enumerate(zip(truth.steps, page[self.offset:])):
+            if real["line"] not in (None, step["line"]) and self.is_repeated(index, real, step["line"]):
+                # The copy cannot know about the extra step, so the rest of this program is not compared.
+                self.notes["programs compared only in part"] += 1
+                return
             if real["line"] not in (None, step["line"]):
                 self.false.append((index, "the noted copy ran differently", real["line"], step["line"]))
                 return
@@ -296,6 +304,11 @@ class Comparison:
                 self.counts[kind, bool(item["next"])] += 1
                 if problem:
                     self.false.append((index + self.offset + 1, step["line"], item, problem))
+
+    def is_repeated(self, index, real, line):
+        """Python can report a line with two statements twice, such as `x = a if b else c; y = 0`."""
+        before = [step["line"] for step in self.truth.steps[:index] if step["owner"] == real["owner"] and step["line"]]
+        return before[-1:] == [line] and "; " in self.source[line - 1]
 
     def check(self, index, real, name, how, origin, inputs, next, direct):
         """Return what is false about one answer, or None."""
@@ -314,7 +327,7 @@ class Comparison:
         if name.endswith(".x"):
             owner = real["ids"][name[:-2]]
             if owner in real["objects"] and real["objects"][owner] is None:
-                self.counts["set again to an equal value in a hidden way (a known limit)", False] += 1
+                self.notes["set again to an equal value in a hidden way (a known limit)"] += 1
                 return None
             if real["objects"].get(owner) != origin:
                 return f"set at {real['objects'].get(owner)}, not {origin}"
@@ -323,7 +336,13 @@ class Comparison:
         if how == "changed":
             before = self.truth.steps[origin]
             after = self.following(origin, before)
-            if before["content"].get(name) == after["content"].get(name) and writer != origin:
+            # A function that the line called can also set the variable, even to an equal value.
+            set_meanwhile = writer is not None and origin <= writer < after["number"]
+            # It can also change there and then change back, so every step in between counts.
+            same_object = [step["content"][name] for step in self.truth.steps[origin:after["number"]]
+                           if name in step["ids"] and step["ids"][name] == before["ids"].get(name)]
+            versions = [*same_object, after["content"].get(name)]
+            if all(version == before["content"].get(name) for version in versions) and not set_meanwhile:
                 return "it did not change there"
             return self.check_content(name, after, real)
         if writer != origin:
@@ -382,9 +401,9 @@ for path in pathlib.Path(sys.argv[1]).glob("*.py"):
 
 
 def compare(seeds):
-    """Return the false answers as (seed, problem), and a count of the answers by kind."""
+    """Return the false answers as (seed, problem), a count of the answers by kind, and notes on what was left out."""
     generators = {seed: Generator(seed) for seed in seeds}
-    false, counts = [], Counter()
+    false, counts, notes = [], Counter(), Counter()
     with tempfile.TemporaryDirectory() as folder:
         for seed, generator in generators.items():
             Path(folder, f"{seed}.py").write_text("\n".join(generator.plain), "utf-8")
@@ -393,27 +412,31 @@ def compare(seeds):
                                check=True, capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     pages = dict(map(json.loads, lines))
     for seed, generator in generators.items():
-        result = Comparison(run_truth(generator), pages[f"{seed}.py.html"], generator.first)
+        result = Comparison(run_truth(generator), pages[f"{seed}.py.html"], generator.first, generator.plain)
         false += [(seed, problem) for problem in result.false]
-        counts += result.counts
-    return false, counts
+        counts, notes = counts + result.counts, notes + result.notes
+    return false, counts, notes
 
 
 @unittest.skipUnless(NODE, "node is not installed, so the page's JavaScript cannot run here")
 class RandomPrograms(unittest.TestCase):
     def test_no_false_answer(self):
-        false, counts = compare(range(150))
+        false, counts, _ = compare(range(150))
         self.assertEqual(false, [])
         self.assertGreater(counts.total(), 5_000)
 
 
 if __name__ == "__main__":
     amount, start = int(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 0
-    false, counts = [], Counter()
+    false, counts, notes = [], Counter(), Counter()
     for batch in range(start, start + amount, 100):
-        more, some = compare(range(batch, min(batch + 100, start + amount)))
-        false, counts = false + more, counts + some
+        more, some, left_out = compare(range(batch, min(batch + 100, start + amount)))
+        false, counts, notes = false + more, counts + some, notes + left_out
     for seed, problem in false[:20]:
         print(seed, problem)
-    print(f"{amount} programs, {counts.total():,} answers, {len(false)} false in {len({seed for seed, _ in false})} programs")
-    print(*(f"{how}{', followed' if followed else ''}: {count}" for (how, followed), count in counts.most_common()), sep="\n")
+    programs = len({seed for seed, _ in false})
+    print(f"{amount} programs, {counts.total():,} answers, {len(false)} false in {programs} programs")
+    for (how, followed), count in counts.most_common():
+        print(f"{how}{', followed' if followed else ''}: {count}")
+    for note, count in notes.items():
+        print(f"{note}: {count}")

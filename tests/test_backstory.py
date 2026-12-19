@@ -288,7 +288,8 @@ class Why(Case):
         self.assertEqual(chain[1]["rest"], ["3: return None"])
 
     def test_return_that_failed_does_not_count_as_returning(self):
-        chain = self.chain("def f(t):\n    try:\n        return int(t)\n    except ValueError:\n        pass\nx = f('a')\nx + 1\n")
+        source = "def f(t):\n    try:\n        return int(t)\n    except ValueError:\n        pass\nx = f('a')\nx + 1\n"
+        chain = self.chain(source)
         self.assertIn("without a return", chain[1]["why"])
 
     def test_two_inputs_are_offered_and_not_guessed(self):
@@ -530,7 +531,8 @@ class Attributes(Case):
         self.assertEqual((value, line), ("tail.next = None", "3: self.next = None"))
 
     def test_failed_assignment_is_not_credited(self):
-        source = "class A: pass\na = A()\na.x = None\ntry:\n    a.x = 1 / 0\nexcept ZeroDivisionError:\n    pass\na.x + 1\n"
+        source = ("class A: pass\na = A()\na.x = None\n"
+                  "try:\n    a.x = 1 / 0\nexcept ZeroDivisionError:\n    pass\na.x + 1\n")
         self.assertEqual(self.first(source), ("a.x = None", "3: a.x = None"))
 
     def test_comprehension_name_is_not_the_outer_object(self):
