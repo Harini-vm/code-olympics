@@ -8,11 +8,14 @@ for (const file of fs.readdirSync(folder).filter(name => name.endsWith(".html"))
   const [, recording, code] = page.match(/id="recording">(.*?)<\/script>\s*<script>(.*)<\/script>/s);
   const document = { createElement: () => node(), getElementById: id => ids[id] ??= node({ textContent: recording }) };
   const context = vm.createContext({ document });
-  vm.runInContext(code, context);
+  // The page opens with a chain. It is left out here, because each chain is followed below, with a limit.
+  vm.runInContext(code.replace(/showChain\(used.*/, ""), context);
   const answers = vm.runInContext(`data.steps.map(step => ({ line: step.line, items: valuesOf(step).map(item => {
     const { source, inputs, next } = explain(item);
+    let links = 0;
+    for (let link = next; link && links < 1000; link = explain(link).next) links += 1;
     return { name: item.name, how: item.how, origin: item.origin, inputs: inputs.map(input => input.word),
-      next: next ? next.word : null, direct: source ? source.direct : "" };
+      next: next ? next.word : null, direct: source ? source.direct : "", endless: links === 1000 };
   }) }))`, context);
   console.log(JSON.stringify([file, answers]));
 }

@@ -314,8 +314,10 @@ class Comparison:
         before = [step["line"] for step in self.truth.steps[:index] if step["owner"] == real["owner"] and step["line"]]
         return before[-1:] == [line] and "; " in self.source[line - 1]
 
-    def check(self, index, real, name, how, origin, inputs, next, direct):
+    def check(self, index, real, name, how, origin, inputs, next, direct, endless):
         """Return what is false about one answer, or None."""
+        if endless:
+            return "the chain never ends"
         origin -= self.offset
         if "() at step" in name:
             function, number = name.split("() at step ")
@@ -373,7 +375,7 @@ class Comparison:
         missing = {read for read in real if not {read, read.split(".")[0]} & set(inputs)}
         if missing:
             return f"inputs {missing} are missing"
-        if next and next != direct and {read for read in real if next not in (read, read.split(".")[0])}:
+        if next and next != direct and (not real or {read for read in real if next not in (read, read.split(".")[0])}):
             return f"followed {next}, but it read {real}"
 
 
@@ -413,7 +415,7 @@ def compare(seeds):
             Path(folder, f"{seed}.py").write_text("\n".join(generator.plain), "utf-8")
         subprocess.run([sys.executable, "-c", RECORD.format(root=str(ROOT)), folder], check=True, timeout=300)
         lines = subprocess.run([NODE, str(ROOT / "tests/explain_test.js"), folder],
-                               check=True, capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
+                               check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8").stdout.splitlines()
     pages = dict(map(json.loads, lines))
     for seed, generator in generators.items():
         result = Comparison(run_truth(generator), pages[f"{seed}.py.html"], generator.first, generator.plain)

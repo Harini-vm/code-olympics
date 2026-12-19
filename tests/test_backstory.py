@@ -375,6 +375,11 @@ class Why(Case):
         chain = self.chain("def f(x):\n    return x + 1\nvalues = [None]\nf(*values)\n")
         self.assertIn("not certain", chain[0]["why"])
 
+    def test_result_of_a_call_is_no_reason_for_its_own_argument(self):
+        chain = self.chain("def f(x):\n    return x\ny = f(*[None])\ny + 1\n")
+        self.assertEqual(self.words(chain), ["y = None", "f() at step 3 = None", "x = None"])
+        self.assertIn("not certain", chain[-1]["why"])
+
     def test_keyword_argument(self):
         chain = self.chain("def f(a, b):\n    return a + b\np = None\nq = 1\nf(b=p, a=q)\n")
         self.assertEqual(self.words(chain), ["b = None", "p = None"])
