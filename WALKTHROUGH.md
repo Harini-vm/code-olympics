@@ -56,8 +56,8 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
 - `Statement` stores the facts about one statement: the names it reads, the names it writes, and its kind, such as
   `Return`, in `kinds`. `item.price = 5` also uses `item`: if `item` is `None`, this line crashes. `objects` stores
   that. `how` is `set` if the statement surely sets its names, and `changed` if that is not certain.
-- In `[item for item in items]`, the name `item` exists only inside the brackets. `private` and `hidden` keep it apart
-  from a variable with the same name.
+- In `[item for item in items]`, the name `item` exists only inside the brackets. `private` keeps it apart from a
+  variable with the same name. `sure` lists the names that can only mean a variable outside the brackets.
 - `statements_by_line` makes a table from line number to statement. Two statements on one line are merged into one that
   has both kinds, and its `direct` is `None`: from then on it is not certain which of them did what.
 - `argument_reads` matches the arguments of a call with the parameters of the function. If anything is unclear, such as

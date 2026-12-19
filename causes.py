@@ -44,9 +44,10 @@ class Statement:
         # In `[item for item in items]`, `item` is private, even if a variable has the same name.
         loops = only(self.nodes, ast.comprehension)
         private = [name for loop in loops for name in only(ast.walk(loop.target), ast.Name)]
-        looped = {name.id for loop in loops for name in only(ast.walk(loop.iter), ast.Name)}
-        hidden = {name.id for name in private} - looped
-        self.reads = [name for name in names_read(self.nodes) if name.split(".")[0] not in hidden]
+        # In `[item for item in item.parts]`, the last part still means the variable outside.
+        looped = [path for loop in loops for path in paths([*ast.walk(loop.iter)], ast.Load)]
+        self.sure = [name for name in names_read(self.nodes) if name.split(".")[0] not in {var.id for var in private}]
+        self.reads = list(dict.fromkeys(self.sure + looped))
         sets = getattr(node, "value", True)  # a bare `x: int` has no value and sets nothing
         self.writes = set(paths([part for part in self.nodes if sets and part not in private], ast.Store))
         # `item.price = 5` uses `item`, but the new price does not come from it.
@@ -93,4 +94,4 @@ def argument_reads(statement, code, outside, inside):
             return {}
     reads = dict.fromkeys(names, ()) | {name: tuple(Statement(argument).reads) for name, argument in given.items()}
     # In `[f(n) for n in data]`, `n` exists only inside the line. Then all that the line read can be the source.
-    return {name: ("argument", read if {*read} <= {*statement.reads} else None) for name, read in reads.items()}
+    return {name: ("argument", read if {*read} <= {*statement.sure} else None) for name, read in reads.items()}

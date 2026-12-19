@@ -336,6 +336,9 @@ class Why(Case):
         self.assertEqual(chain[0]["value"], "n = None")
         self.assertIn("data = [4, None]", chain[0]["rest"])
         self.assertNotIn("bonus = 0", self.words(chain))
+        # The loop variable can have the name of a variable outside.
+        chain = self.chain("def half(n):\n    return n / 2\na = 4\nb = None\nprint([half(a) for a in [a, b]])\n")
+        self.assertIn("b = None", chain[0]["rest"])
 
     def test_opens_at_a_none_inside_an_object(self):
         chain = self.chain("class Item:\n    def __init__(self, cost):\n        self.cost = cost\n"
