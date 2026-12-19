@@ -363,7 +363,7 @@ class Why(Case):
 
     def test_same_none_in_two_places(self):
         chain = self.chain("def f():\n    global g\n    q = 1; g = None\ng = h = 1; f()\ng + 1\n")
-        self.assertIn("changed while this line ran", chain[0]["why"])
+        self.assertIn("while this line ran", chain[0]["why"])
 
     def test_literal_argument_is_not_blamed_on_a_neighbour(self):
         chain = self.chain("def f(x, y):\n    return x / y\nzero = 0\nf(zero, 0)\n", "y")
@@ -381,7 +381,7 @@ class Why(Case):
     def test_change_in_place_inside_a_function(self):
         chain = self.chain("def empty(items):\n    items.clear()\ncart = [1]\nempty(cart)\ncart[0]\n")
         self.assertEqual(chain[0]["rest"][0], "4: empty(cart)")
-        self.assertIn("changed while this line ran", chain[0]["why"])
+        self.assertIn("while this line ran", chain[0]["why"])
         self.assertEqual(len(chain), 1)
 
     def test_attribute_change(self):
@@ -415,7 +415,8 @@ class Why(Case):
 
     def test_skipped_walrus_is_not_blamed(self):
         chain = self.chain("x = None\nif False and (x := 5):\n    pass\nx + 1\n")
-        self.assertEqual(chain[0]["rest"], ["1: x = None"])
+        self.assertIn("may have been set", chain[0]["why"])
+        self.assertEqual(chain[0]["rest"][1:], ["x = None"])
 
     def test_failed_assignment_is_not_blamed(self):
         chain = self.chain("x = None\ntry:\n    x = int('a')\nexcept ValueError:\n    pass\nx + 1\n")
@@ -431,7 +432,7 @@ class Why(Case):
 
     def test_several_statements_on_one_line(self):
         chain = self.chain("a = 1; b = None\nb + 1\n")
-        self.assertIn("changed while this line ran", chain[0]["why"])
+        self.assertIn("while this line ran", chain[0]["why"])
 
     def test_statement_over_several_lines(self):
         chain = self.chain("def f(a):\n    return a\nx = None\ny = f(\n    x\n)\ny + 1\n")
@@ -506,7 +507,7 @@ class Attributes(Case):
             a.x + 1
             """)
         self.assertTrue(chain[0]["value"].startswith("a = A("), chain[0])
-        self.assertIn("changed while this line ran", chain[0]["why"])
+        self.assertIn("while this line ran", chain[0]["why"])
 
     def test_change_by_other_means_is_not_credited_to_the_old_line(self):
         for change in ('setattr(a, "x", None)', 'a.__dict__["x"] = None', "vars(a).update(x=None)"):
@@ -581,7 +582,7 @@ class Attributes(Case):
 
 class SourceAnalysis(unittest.TestCase):
     def statement(self, source):
-        return statements_by_line(ast.parse(source))[1]
+        return statements_by_line(source, "script.py")[1]
 
     def test_reads_skip_names_private_to_a_comprehension(self):
         self.assertEqual(self.statement("y = [x * k for x in items]").reads, ["k", "items"])
@@ -595,7 +596,8 @@ class SourceAnalysis(unittest.TestCase):
         for call in ("f(*a)", "f(**a)", "f(a) + f(b)", "Base.f(me, a)", "g(a)", "f(a); b = 1"):
             values = {"a": 1.5, "b": 2.5, "me": 3.5}
             self.assertEqual(argument_reads(self.statement(call), f.__code__, values, {"x": values["a"]}), {}, call)
-        self.assertEqual(argument_reads(self.statement("f(a)"), f.__code__, values, {"x": values["a"]}), {"x": ("a",)})
+        reads = argument_reads(self.statement("f(a)"), f.__code__, values, {"x": values["a"]})
+        self.assertEqual(reads, {"x": ("argument", ("a",))})
 
 
 class SprintRules(unittest.TestCase):

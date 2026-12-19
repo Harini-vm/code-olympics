@@ -2,7 +2,6 @@
 
 Usage: python backstory.py SCRIPT [ARGUMENTS ...]
 """
-import ast
 import json
 import sys
 import traceback
@@ -45,9 +44,8 @@ def main():
         sys.exit(__doc__)
     script = Path(sys.argv[1]).resolve()
     source = script.read_text("utf-8-sig")
-    tree = ast.parse(source, str(script))
-    recorder, sys.argv = Recorder(str(script), statements_by_line(tree)), sys.argv[1:]
-    error = run(compile(tree, str(script), "exec"), recorder)
+    recorder, sys.argv = Recorder(str(script), statements_by_line(source, str(script))), sys.argv[1:]
+    error = run(compile(source, str(script), "exec"), recorder)
     if error and not isinstance(error, SystemExit):
         traceback.print_exception(type(error), error, error.__traceback__.tb_next)
     headline = traceback.format_exception_only(error)[-1].strip() if error else "Finished, no error"

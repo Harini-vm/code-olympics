@@ -5,45 +5,47 @@ const WHY = {
   set: "This line set it.",
   argument: "This call passed it in, or left it at its default.",
   unclear: "This call passed it in, but from which part of the line is not certain.",
-  changed: "It changed while this line ran.",
+  changed: "It changed, or may have been set, while this line ran.",
   returned: "The function gave it back here.",
   ended: "The function ended here without a return, so Python gave back None.",
 };
 
 // Uses textContent and never innerHTML, because the script's own text may contain HTML.
-const make = (tag, textContent, onclick) =>
-  Object.assign(document.createElement(tag), { textContent, onclick });
+const make = (tag, textContent, onclick) => Object.assign(document.createElement(tag), { textContent, onclick });
 const valueButton = item => make("button", `${item.name} = ${item.value}`, () => showChain(item));
 
-/** The variables of a step as it starts, plus "name()" for the result of each call that it made. */
+/** The variables of a step as it starts, plus "name() at step 5" for the result of each call that it made. */
 const valuesOf = step => Object.entries(step.vars).map(([name, index]) =>
   ({ name, word: name.split(" ")[0], ...data.variables[index] }));
 
 /** One link of the chain: the step a value came from, what went into it, and which to follow. */
 function explain(item) {
   const source = stepAt(item.origin);
-  if (!source) return { why: "It was set outside the part that Backstory recorded.", inputs: [] };
+  if (!source) return { why: "It was set outside the part that Backstory recorded. The trail ends here.", inputs: [] };
   // If the origin of `item.price` is not known, `item` is the input.
   const reads = (item.reads || source.reads).map(name => name in source.vars ? name : name.split(".")[0]);
-  // `item.price = 5` can fail or change `item`. That depends on `item`, but the new price does not.
-  if (!item.how || item.how === "changed") reads.push(...source.objects);
+  // A crash or a change in `item.price = 5` depends on `item`, but the new price does not.
+  if (!item.how || item.how === "changed") reads.push(item.name, ...source.objects);
   // Without its own list, a value also depends on calls that the line hides, as in a property.
   const inputs = valuesOf(source).filter(({ word }) => reads.includes(word) || !item.reads && word.endsWith("()"));
   const direct = inputs.filter(({ word, value }) => word === source.direct && value === item.value);
   // Follow only when there is no choice to make. A change in place does not show what caused it.
   const next = item.how !== "changed" && [direct, inputs].find(list => list.length === 1)?.[0];
-  return { source, why: WHY[item.how === "argument" && !item.reads ? "unclear" : item.how], inputs, next };
+  const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
+  return { source, why: WHY[item.how] + (next ? "" : ending), inputs, next };
 }
 
 function showChain(item) {
   byId("chain").replaceChildren();
+  for (const line of byId("code").children) line.dataset.links = "";
   while (item) {
     const { source, why, inputs, next } = explain(item), { origin } = item, row = make("li", "");
-    const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
-    row.append(make("strong", `${item.name} = ${item.value}`), make("div", next ? why : why + ending));
+    row.append(make("strong", `${item.name} = ${item.value}`), make("div", why));
     if (source) row.append(make("button", `${source.line}: ${data.lines[source.line - 1]}`, () => show(origin)));
     row.append(...inputs.filter(input => input !== next).map(valueButton));
     byId("chain").append(row);
+    // Marks the line in the code with the number of this link.
+    if (source) byId("code").children[source.line - 1].dataset.links += ` ${byId("chain").children.length}`;
     item = next;
   }
 }
@@ -54,7 +56,7 @@ function show(number) {
   slider.value = number;
   for (const row of rows) row.className = row === line ? "now" : "";
   byId("code").scrollTop = line.offsetTop - byId("code").clientHeight / 2;
-  byId("place").textContent = `Step ${number + 1}: ${step.kind} in ${step.name}, line ${step.line}`;
+  byId("place").textContent = `Step ${number + 1}: line ${step.line} in ${step.name}`;
   byId("values").replaceChildren(...valuesOf(step).map(valueButton));
 }
 

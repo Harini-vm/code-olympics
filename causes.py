@@ -38,41 +38,43 @@ def names_read(nodes):
 
 class Statement:
     def __init__(self, node):
-        self.nodes, self.first = own_nodes(node), node.lineno
+        self.nodes, self.first, self.kind = own_nodes(node), node.lineno, type(node).__name__
         # The first node is the statement itself, and it ends only after its body.
         self.last = max([self.first] + [getattr(part, "end_lineno", 0) for part in self.nodes[1:]])
-        # The loop names of a comprehension are private to it, even if a variable has the same name.
-        private = {name.id for part in only(self.nodes, ast.comprehension)
-                   for name in only(ast.walk(part.target), ast.Name)}
-        self.reads = [name for name in names_read(self.nodes) if name.split(".")[0] not in private]
-        self.writes = set(paths(self.nodes, ast.Store)) - private
+        # In `[item for item in items]`, `item` is private, even if a variable has the same name.
+        loops = only(self.nodes, ast.comprehension)
+        private = [name for loop in loops for name in only(ast.walk(loop.target), ast.Name)]
+        looped = {name.id for loop in loops for name in only(ast.walk(loop.iter), ast.Name)}
+        hidden = {name.id for name in private} - looped
+        self.reads = [name for name in names_read(self.nodes) if name.split(".")[0] not in hidden]
+        sets = getattr(node, "value", True)  # a bare `x: int` has no value and sets nothing
+        self.writes = set(paths([part for part in self.nodes if sets and part not in private], ast.Store))
         # `item.price = 5` uses `item`, but the new price does not come from it.
         self.objects = [path.split(".")[0] for path in paths(self.nodes, (ast.Store, ast.Del)) if "." in path]
-        # A skipped `:=` and a bare `x: int` name a variable without setting it.
-        self.always_writes = getattr(node, "value", node) and not only(self.nodes, ast.NamedExpr)
+        # A `:=` can be skipped. Then it is not certain that this statement set the name.
+        self.how = "changed" if only(self.nodes, ast.NamedExpr) else "set"
         # A `for` sets its names only when the first line of its body comes next.
         self.loop_body = node.body[0].lineno if isinstance(node, (ast.For, ast.AsyncFor)) else None
-        # "Several" when more statements share the line, where steps cannot be told apart.
-        self.kind = type(node).__name__
         # In `x = f(y)` the value is exactly what f() gave back, so y is only an indirect input.
         whole = node.value if isinstance(node, (ast.Assign, ast.AnnAssign, ast.Return)) else None
         self.direct = name_of(whole.func) + "()" if isinstance(whole, ast.Call) else ""
 
 
-def statements_by_line(tree):
+def statements_by_line(source, script):
     # Lines without a statement, such as `except:`, get an empty one.
     table = defaultdict(lambda: Statement(ast.Pass(lineno=0, end_lineno=0)))
-    for statement in map(Statement, only(ast.walk(tree), ast.stmt)):
+    for statement in map(Statement, only(ast.walk(ast.parse(source, script)), ast.stmt)):
         for line in range(statement.first, statement.last + 1):
             known = table.setdefault(line, statement)
-            if known is not statement:
-                known.kind, known.direct, known.writes = "Several", "", set()
+            if known is not statement:  # steps cannot tell apart what each of them did
+                known.kind, known.direct, known.how = "Several", "", "changed"
                 known.reads, known.objects = known.reads + statement.reads, known.objects + statement.objects
+                known.writes = known.writes | statement.writes
     return table
 
 
 def argument_reads(statement, code, outside, inside):
-    """Map each parameter to what its argument read. Return {} when the match is not certain.
+    """Map each parameter to "argument" and what its argument read, or return {} if that is not certain.
 
     `outside` holds the caller's variables, and `inside` those of the function that runs `code`.
     """
@@ -91,4 +93,4 @@ def argument_reads(statement, code, outside, inside):
         if name is None or isinstance(argument, ast.Starred) or inside.get(name, passed) is not passed:
             return {}
     reads = {name: names_read(own_nodes(argument)) for name, argument in given.items()}
-    return {name: tuple(sorted(set(reads.get(name, ())) & set(statement.reads))) for name in names}
+    return {name: ("argument", tuple(sorted({*reads.get(name, ())} & {*statement.reads}))) for name in names}

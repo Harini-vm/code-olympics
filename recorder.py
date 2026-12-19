@@ -12,8 +12,13 @@ CAN_PAUSE = 0x20 | 0x80 | 0x200  # code flags: generator, coroutine, async gener
 
 # origin is the step that produced the value (-1 if it was never seen), how is a key of WHY in
 # page.js, and reads lists the names that went into it. None stands for all that the line of the
-# origin read, and for an argument it means that its part of the line is not certain.
+# origin read.
 Variable = namedtuple("Variable", "value origin how reads", defaults=[None])
+
+
+def locals_of(frame):
+    """On Python 3.12, f_locals of a module can be wrong after a comprehension."""
+    return frame.f_globals if frame.f_code.co_name == "<module>" else frame.f_locals
 
 
 class Recorder:
@@ -24,7 +29,7 @@ class Recorder:
         # calls maps each running frame to what is known about it.
         self.calls, self.globals, self.attributes = {}, {}, {}
         # The latest exception, and the step where it first showed up.
-        self.error, self.error_step = None, None
+        self.error = self.error_step = None
 
     def trace(self, frame, event, value):
         """Python calls this for every call, line, return and exception."""
@@ -41,7 +46,7 @@ class Recorder:
         caller, reads = self.calls.get(outer), {}
         # If library code made the call, the caller's line does not show which arguments it used.
         if caller and outer is frame.f_back:
-            reads = argument_reads(caller.statement, frame.f_code, outer.f_globals | outer.f_locals, frame.f_locals)
+            reads = argument_reads(caller.statement, frame.f_code, outer.f_globals | locals_of(outer), frame.f_locals)
         # A generator that continues is already known.
         self.calls.setdefault(frame, types.SimpleNamespace(
             caller=caller, arguments=reads, scope={} if caller else self.globals, vars={}, step=None,
@@ -51,7 +56,7 @@ class Recorder:
         call, statement = self.calls[frame], self.statements[frame.f_lineno]
         if statement is call.statement and statement.kind != "Several" and frame.f_lasti > call.start:
             return  # the same statement goes on: it spans several lines or holds a comprehension
-        self.add_step(frame, "line")
+        self.add_step(frame)
         # After a `return` only `finally` code can still run, unless the `return` itself failed.
         if statement.kind == "Return" or call.raising or not call.returning:
             call.returning, call.result_step = statement.kind == "Return", call.step
@@ -72,19 +77,18 @@ class Recorder:
             ended = value is None and not (call.returning or kind == "Several" or flags & CAN_PAUSE)
             # Only a condition can be why a function ran out. Another last statement is no cause.
             reads = () if ended and kind not in ("If", "While", "Match") else None
-            self.add_step(frame, "return")
+            self.add_step(frame)
             if call.caller and flags & IS_FUNCTION and name != "__init__":
                 result = Variable(describe(value), call.result_step, "ended" if ended else "returned", reads)
                 call.caller.vars[f"{name}() at step {call.result_step + 1}"] = result
         if call.raising or not flags & CAN_PAUSE:
             del self.calls[frame]
 
-    def add_step(self, frame, kind):
+    def add_step(self, frame):
         call, statement = self.calls[frame], self.statements[frame.f_lineno]
         call.vars, call.statement, call.step = self.observe(frame, call, statement), statement, self.count
-        self.steps.append(dict(
-            kind=kind, name=frame.f_code.co_name, line=statement.first or frame.f_lineno, vars=call.vars,
-            direct=statement.direct, reads=statement.reads, objects=statement.objects))
+        self.steps.append(dict(name=frame.f_code.co_name, line=statement.first or frame.f_lineno, vars=call.vars,
+                               direct=statement.direct, reads=statement.reads, objects=statement.objects))
         self.count += 1
 
     def observe(self, frame, call, upcoming):
@@ -92,24 +96,22 @@ class Recorder:
         finished = call.statement
         written = finished.writes if not call.raising and finished.loop_body in (None, frame.f_lineno) else set()
         used = sorted(written.union(upcoming.reads, upcoming.objects))
-        names = {name.split(".")[0] for name in used} - set(frame.f_code.co_varnames)
-        shared = {name: frame.f_globals[name] for name in sorted(names) if name in frame.f_globals}
-        values, result = shared | frame.f_locals, {}
+        names = {name.split(".")[0] for name in used} & (frame.f_globals.keys() - frame.f_code.co_varnames)
+        local, result = locals_of(frame), {}
+        values = {name: frame.f_globals[name] for name in sorted(names)} | local
         for name, value in values.items():
             if not name.startswith(("__", ".")) and not issubclass(type(value), NOT_DATA):
-                scope = call.scope if name in frame.f_locals else self.globals
-                text = describe(value)
-                changed = name not in scope or scope[name].value != text
-                if name in written and (changed or finished.always_writes):
-                    scope[name] = Variable(text, call.step, "set")
-                elif changed:
+                scope, text = call.scope if name in local else self.globals, describe(value)
+                if name in written:
+                    scope[name] = Variable(text, call.step, finished.how)
+                elif name not in scope or scope[name].value != text:
                     scope[name] = self.unexplained(frame, call, name, text)
                 result[name] = scope[name]
         for name in used:
-            self.observe_attribute(name, values, written if finished.always_writes else (), call.step, result)
+            self.observe_attribute(name, values, written, call.step, finished.how, result)
         return result
 
-    def observe_attribute(self, path, values, written, step, result):
+    def observe_attribute(self, path, values, written, step, how, result):
         """Add `item.price` to the result if its origin is known. It is the same in every function."""
         name, _, attribute = path.partition(".")
         try:
@@ -120,15 +122,15 @@ class Recorder:
         except (AttributeError, KeyError, TypeError):
             return
         if path in written and name not in written:
-            self.attributes[id(owner), attribute] = owner, Variable(text, step, "set")
+            self.attributes[id(owner), attribute] = owner, Variable(text, step, how)
         _, known = self.attributes.get((id(owner), attribute), (owner, None))
         if known and known.value == text:
             result[path] = known
 
     def unexplained(self, frame, call, name, text):
         """Find the origin of a new value that no assignment in this function explains."""
-        if name not in call.vars and (name in frame.f_code.co_freevars or name not in frame.f_locals):
+        if name not in call.vars and (name in frame.f_code.co_freevars or name not in locals_of(frame)):
             return Variable(text, -1, "set")
         if call.step is None:
-            return Variable(text, call.caller.step, "argument", call.arguments.get(name))
+            return Variable(text, call.caller.step, *call.arguments.get(name, ("unclear", None)))
         return Variable(text, call.step, "changed")

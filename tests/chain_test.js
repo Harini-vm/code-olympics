@@ -1,7 +1,7 @@
 // Runs the real page.js from a finished page against a tiny fake DOM, then prints the chain it drew.
 const fs = require("fs"), vm = require("vm");
 class Node {
-  constructor(tag) { this.tag = tag; this.children = []; this.className = ""; }
+  constructor(tag) { this.tag = tag; this.children = []; this.className = ""; this.dataset = {}; }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
 }

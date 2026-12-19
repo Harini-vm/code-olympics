@@ -18,8 +18,7 @@ def describe(value, level=0):
             return left + describe_items(value, base, level) + right
     try:
         if kind.__module__.split(".")[0] not in sys.stdlib_module_names:
-            attributes = object.__getattribute__(value, "__dict__")
-            return f"{kind.__name__}({describe_items(attributes, dict, level)})"
+            return f"{kind.__name__}({describe_items(object.__getattribute__(value, '__dict__'), dict, level)})"
         text = repr(value[:TEXT_SHOWN + 1] if kind in (str, bytes) else value)
     except Exception:
         # No __dict__, a huge number, or a built-in container of objects with a broken __repr__.
