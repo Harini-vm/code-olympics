@@ -54,12 +54,12 @@ class Recorder:
 
     def on_line(self, frame, _):
         call, statement = self.calls[frame], self.statements[frame.f_lineno]
-        if statement is call.statement and statement.kind != "Several" and frame.f_lasti > call.start:
+        if statement is call.statement and len(statement.kinds) == 1 and frame.f_lasti > call.start:
             return  # the same statement goes on: it spans several lines or holds a comprehension
         self.add_step(frame)
         # After a `return` only `finally` code can still run, unless the `return` itself failed.
-        if statement.kind == "Return" or call.raising or not call.returning:
-            call.returning, call.result_step = statement.kind == "Return", call.step
+        if statement.kinds == ["Return"] or call.raising or not call.returning:
+            call.returning, call.result_step = statement.kinds == ["Return"], call.step
         call.raising, call.start = False, frame.f_lasti
 
     def on_exception(self, frame, error):
@@ -72,11 +72,10 @@ class Recorder:
     def on_return(self, frame, value):
         call, flags, name = self.calls[frame], frame.f_code.co_flags, frame.f_code.co_name
         if not call.raising:
-            kind = call.statement.kind
             # On a line with several statements, or in a generator, a `return` or `yield` can hide.
-            ended = value is None and not (call.returning or kind == "Several" or flags & CAN_PAUSE)
+            ended = value is None and not (call.returning or "Return" in call.statement.kinds or flags & CAN_PAUSE)
             # Only a condition can be why a function ran out. Another last statement is no cause.
-            reads = () if ended and kind not in ("If", "While", "Match") else None
+            reads = () if ended and call.statement.kinds not in (["If"], ["While"], ["Match"]) else None
             self.add_step(frame)
             if call.caller and flags & IS_FUNCTION and name != "__init__":
                 result = Variable(describe(value), call.result_step, "ended" if ended else "returned", reads)

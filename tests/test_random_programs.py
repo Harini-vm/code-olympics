@@ -327,7 +327,9 @@ class Comparison:
             reads = self.truth.results[key]
             if how == "ended":
                 return "it did return" if reads is not None else None
-            return self.check_inputs(key[2], reads or [], inputs, next, direct)
+            if reads is None:
+                return "it did not return"
+            return self.check_inputs(key[2], reads, inputs, next, direct)
         if origin < 0:
             return None  # "It was set outside the part that Backstory recorded" claims nothing here.
         if name.endswith(".x"):

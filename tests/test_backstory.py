@@ -329,6 +329,15 @@ class Why(Case):
         self.assertIn("without a return", chain[1]["why"])
         self.assertEqual(chain[1]["rest"], ["2: b = a"])
 
+    def test_two_statements_on_the_last_line(self):
+        chain = self.chain("def f(p):\n    q = p; r = 0\nx = f(5)\nx + 1\n")
+        self.assertIn("without a return", chain[1]["why"])
+        self.assertEqual(chain[1]["rest"], ["2: q = p; r = 0"])
+        chain = self.chain("def f(p):\n    q = p; return\nx = f(5)\nx + 1\n")
+        self.assertIn("gave it back here", chain[1]["why"])
+        self.assertEqual(self.words(chain), ["x = None", "f() at step 3 = None"])
+        self.assertEqual(chain[1]["rest"], ["2: q = p; return", "p = 5"])
+
     def test_explicit_self_does_not_shift_the_arguments(self):
         chain = self.chain("class A:\n    def f(self, x=None):\n        return x + 1\na = A()\nA.f(a)\n", "x")
         self.assertIn("not certain", chain[0]["why"])

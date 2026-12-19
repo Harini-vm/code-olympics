@@ -38,7 +38,7 @@ def names_read(nodes):
 
 class Statement:
     def __init__(self, node):
-        self.nodes, self.first, self.kind = own_nodes(node), node.lineno, type(node).__name__
+        self.nodes, self.first, self.kinds = own_nodes(node), node.lineno, [type(node).__name__]
         # The first node is the statement itself, and it ends only after its body.
         self.last = max([self.first] + [getattr(part, "end_lineno", 0) for part in self.nodes[1:]])
         # In `[item for item in items]`, `item` is private, even if a variable has the same name.
@@ -67,7 +67,7 @@ def statements_by_line(source, script):
         for line in range(statement.first, statement.last + 1):
             known = table.setdefault(line, statement)
             if known is not statement:  # steps cannot tell apart what each of them did
-                known.kind, known.direct, known.how = "Several", "", "changed"
+                known.kinds, known.direct, known.how = known.kinds + statement.kinds, None, "changed"
                 known.reads, known.objects = known.reads + statement.reads, known.objects + statement.objects
                 known.writes = known.writes | statement.writes
     return table
@@ -82,7 +82,7 @@ def argument_reads(statement, code, outside, inside):
     callee = (code.co_name, type(inside.get("self")).__name__)
     mentions = [node for node in statement.nodes if name_of(node) in callee]
     calls = [call for call in only(statement.nodes, ast.Call) if call.func in mentions]
-    if len(calls) != 1 or len(mentions) != 1 or statement.kind == "Several":
+    if len(calls) != 1 or len(mentions) != 1 or len(statement.kinds) > 1:
         return {}
     parameters = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount]
     names = [name for name in parameters if name not in ("self", "cls")]
