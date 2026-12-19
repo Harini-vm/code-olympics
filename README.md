@@ -2,9 +2,15 @@
 
 **Your Python script crashed, or gave a wrong answer. Backstory shows you where the bad value came from.**
 
+Python tells you *where* a script crashed: "line 42, `limit` is `None`". The mistake is usually somewhere earlier, and
+people find it by adding `print()` everywhere. Run the script with Backstory instead, and a page opens with the trail:
+`limit` was empty because `budget` was empty, and that was empty because a setting had no value.
+
 Code Olympics Winter 2026, **Sprint** lane: 300 counted lines, Python standard library only.
 
 Live demo: [a crash](link) and [a wrong total without a crash](link)
+
+![The page for a crash. Yellow numbers in the code mark each step of the trail back to the cause.](docs/page.png)
 
 ## Try it
 
@@ -16,7 +22,8 @@ You need Python 3.11 or newer. There is nothing to install. Tested on Python 3.1
 python backstory.py tests/trip_test.py
 ```
 
-The sample script crashes, and Backstory writes `trip_test.backstory.html` to the current folder. Open it in a browser.
+The sample script crashes, and Backstory writes `trip_test.backstory.html` to the current folder. Run from a terminal,
+it also opens the page in your browser.
 
 The traceback blames line 42, `return limit - spent`. Nothing is wrong there. The page shows the real story:
 
@@ -73,7 +80,7 @@ On the page:
 
 - Click any value to ask "Why?" about it.
 - Drag the slider, or use the left and right arrow keys, to go back and forward in time.
-- Click a line in the chain to jump to that moment.
+- Click a yellow line in the chain to jump to that moment.
 - The yellow numbers in the code show the same chain: 1 is the line behind the first link, and so on.
 
 **A recording contains your script and its values, which can include passwords or personal data. Check a page before you
@@ -157,6 +164,9 @@ Main decisions:
 - If a function uses a global variable and also a comprehension with a loop variable of the same name, the global is not
   shown in that function.
 - It expects methods to call their first parameter `self` or `cls`.
+- A chain stops after 25 links, for example in an endless recursion. Click the last value to go on.
+- The page opens at a `None` if the line used one, and otherwise at the first value. That is only a starting point:
+  click another value if it is not the one you want.
 
 ## What is new here, and what is not
 
@@ -176,8 +186,8 @@ No code was copied from these projects.
 
 ## How AI was used
 
-Claude Code (Anthropic) researched existing tools, proposed the design, and wrote the code, the tests and these
-documents. I chose the lane and the idea.
+Claude Code (Anthropic) researched existing tools, proposed the lane, the idea and the design, and wrote the code, the
+tests and these documents. I approved the plan, decided what to improve and asked for a strict review of the result.
 
 ## About the line count
 

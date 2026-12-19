@@ -62,7 +62,8 @@ It turns the source code into a tree with Python's `ast` module. It never runs a
   has both kinds, and its `direct` is `None`: from then on it is not certain which of them did what.
 - `argument_reads` matches the arguments of a call with the parameters of the function. If anything is unclear, such as
   `*args` or two calls to the same function, it returns nothing. It also compares the real values: if `budget` in the
-  caller is not the same object as `limit` in the function, the match was wrong.
+  caller is not the same object as `limit` in the function, the match was wrong. In `[f(n) for n in data]`, `n` exists
+  only inside the line, so everything that the line read counts as a possible source.
 
 ### `recorder.py`: the diary
 
@@ -87,14 +88,15 @@ Huge values are cut and marked with `…`. Objects from the script are shown by 
 ### `backstory.py`: run and write
 
 It reads the file, runs it like `python script.py` would, prints the normal traceback and fills the page. The recording
-is JSON. Every `<` in it is escaped, so a script that contains `</script>` cannot break the page.
+is JSON. If a person runs it in a terminal, it also opens the page in the browser. Every `<` in it is escaped, so a
+script that contains `</script>` cannot break the page.
 
 ### `page.js`: show
 
 - `make` creates one element of the page. `valueButton` makes a value that you can click.
 - `explain` answers "why?" for one value: the step it came from, what that line read, and the next value to follow.
-- `showChain` repeats `explain` until there is no single next value. It also puts the number of each link next to its
-  line in the code.
+- `showChain` repeats `explain` until there is no single next value, or for 25 links. It also puts the number of each
+  link next to its line in the code.
 - `show` draws one step.
 
 ## Questions a judge may ask
@@ -123,7 +125,7 @@ It is a tool for a run that crashes, not for production.
 `c = a - b` with `5 - 0` it claimed that `c` came from `a` alone. Now it follows a value only if there is one possible
 source.
 
-**What did the random check find?** Mistakes that no test by hand had caught. Three examples:
+**What did the random check find?** Mistakes that no test by hand had caught, for example:
 
 - On Python 3.12, reading the variables of a script after a comprehension could give wrong values, only because
   Backstory was watching.
@@ -131,5 +133,10 @@ source.
   line for `a.x`.
 - In `y = f(*[None])`, the page could explain the argument by the result of the same call, then the result by the
   argument, and so on for ever. The browser tab would freeze. Now an unclear argument is never followed automatically.
+
+**What did the random check miss?** In `[half(n + bonus) for n in data]`, the page blamed `bonus` for a value that came
+from `data`. The check had passed, because its programs never called a function inside a comprehension. Trying everyday
+scripts by hand showed the mistake. The check now writes such programs too, and it finds the old mistake. A check can
+only find what it tries.
 
 **What would you add next?** Several files, and single entries of a dictionary, such as `prices["tea"]`.

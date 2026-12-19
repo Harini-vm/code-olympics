@@ -310,7 +310,7 @@ class Comparison:
         pairs = list(enumerate(zip(truth.steps, page[self.offset:])))
         # The copy cannot know about a repeated line. From there on the steps have other numbers.
         repeated = next((index for index, (real, step) in pairs if real["line"] not in (None, step["line"])
-                         and self.is_repeated(index, real, step["line"])), None)
+                         and self.is_repeated(index, step["line"])), None)
         if repeated is not None:
             self.notes["programs compared only in part"] += 1
         for index, (real, step) in pairs[:repeated]:
@@ -327,10 +327,11 @@ class Comparison:
                 if problem:
                     self.false.append((index + self.offset + 1, step["line"], item, problem))
 
-    def is_repeated(self, index, real, line):
+    def is_repeated(self, index, line):
         """Python can report a line with two statements twice, such as `x = a if b else c; y = 0`."""
-        before = [step["line"] for step in self.truth.steps[:index] if step["owner"] == real["owner"] and step["line"]]
-        return before[-1:] == [line] and "; " in self.source[line - 1]
+        # The line can also belong to a function that fails there, so this looks at the last line of each call.
+        last_lines = {step["owner"]: step["line"] for step in self.truth.steps[:index] if step["line"]}
+        return line in last_lines.values() and "; " in self.source[line - 1]
 
     def check(self, index, real, name, how, origin, inputs, next, direct, endless):
         """Return what is false about one answer, or None."""
