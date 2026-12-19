@@ -102,17 +102,19 @@ objects, errors and comprehensions. Each one runs twice: under Backstory, and as
 which step set each variable. Then every answer that the page can give is compared with that truth:
 
 ```
-python tests/test_random_programs.py 5000 1200000
+python tests/test_random_programs.py 5000 1800000
 ```
 
 The last run used 10,000 new programs, 5,000 on Python 3.12 and 5,000 on Python 3.11 (there with the start number
-1300000). Result: 892,295 answers, 0 false. Another 32 answers fell under a known limit, where an equal value was set
-again (see [Limits](#limits)). 3 programs could be compared only in part, because Python reported one of their lines
+1900000). Result: 832,846 answers, 0 false. Another 18 answers fell under a known limit, where an equal value was set
+again (see [Limits](#limits)). 2 programs could be compared only in part, because Python reported one of their lines
 twice.
 
-The check was worth it: in an earlier version (commit `b6b5d3b`), 86 of the first 200 programs had a false answer on
-Python 3.12, and 25 on Python 3.11. The tests written by hand had missed them. It can only find mistakes in the kinds of
-code that it writes, so it is strong evidence and not a proof.
+The check was worth it: in an earlier version (commit `b6b5d3b`), 127 of the first 200 programs had a false answer on
+Python 3.12, and 45 on Python 3.11. The tests written by hand had missed them. The check itself also had a gap: it never
+called a function inside a comprehension. Trying everyday scripts by hand showed a false answer there. Now the check
+covers that too, and with it 28 of 400 programs had failed on Python 3.12 (commit `ea33d00`). It can only find
+mistakes in the kinds of code that it writes, so it is strong evidence and not a proof.
 
 ## Run the tests
 
@@ -151,8 +153,8 @@ Main decisions:
 
 - It records one file. Calls into other modules count as part of the line that made them.
 - It records only the main thread.
-- It is slow. A script with many loops (120,000 steps) took about 2 seconds instead of 0.06, over 30 times longer. More
-  variables make it slower still. The first sample took 0.12 instead of 0.06 seconds. (Windows 11, Python 3.12, median
+- It is slow. A script with many loops (120,000 steps) took about 2 seconds instead of 0.05, about 40 times longer. More
+  variables make it slower still. The first sample took 0.12 instead of 0.05 seconds. (Windows 11, Python 3.12, median
   of 5 runs.)
 - It follows `item.price`, but not longer paths such as `shop.item.price`, or single entries such as `prices["tea"]`.
   For those it follows `shop.item` or `prices`. Objects with `__slots__` and properties count as a whole too.
