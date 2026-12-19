@@ -1,21 +1,21 @@
-<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
+<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Backstory</title>
 <style>
-  :root { color-scheme: dark; font: 15px/1.5 sans-serif; background: #12141c; color: #dfe3ee; }
-  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-  pre, button, strong { font: 13px/1.6 monospace; overflow-wrap: anywhere; text-align: left; margin: 2px; }
-  pre { height: 40vh; margin: 0; overflow: auto; position: relative; }
-  h1, strong, .now { color: #ffb454; }
+  :root { font: 16px/1.5 system-ui, sans-serif; background: #f3f5f9; color: #1c2733; padding: 8px 16px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 32px; }
+  pre, button, strong { font: 14px/1.7 ui-monospace, monospace; overflow-wrap: anywhere; border-radius: 6px; }
+  pre { height: 60vh; overflow: auto; position: relative; white-space: pre-wrap; background: #17212e; color: #dbe4ee; }
+  button { background: #fff; border: 1px solid #b4c0cd; text-align: left; padding: 2px 8px; margin: 3px 6px 3px 0; }
+  .now { background: #8c2f28; }
+  [data-links*=" "]::after { content: attr(data-links) " "; background: #ffd166; color: #17212e; margin-left: 12px; }
 </style>
-<h1 id="headline" style="font-size: 22px"></h1>
+<h1 id="headline" style="font-size: 24px; color: #b3261e"></h1>
 <input id="slider" type="range" aria-label="Step" style="width: 100%" oninput="show(+value)" autofocus>
-<main><pre id="code"></pre>
-<div><b id="place"></b><div id="values"></div><h2>Why?</h2><ol id="chain"></ol></div></main>
+<main><div><pre id="code"></pre><b id="place"></b><div id="values"></div></div>
+<div><h2>Why?</h2><ol id="chain"></ol></div></main>
 <p>… marks shortened values, where changes can go unnoticed. Check for private data before sharing.</p>
-<script type="application/json" id="recording">{"headline": "Finished, no error", "lines": ["\"\"\"Adds up two shopping carts. It does not crash, but the second total is wrong.\"\"\"", "", "", "def add_item(name, price, cart=[]):", "    cart.append((name, price))", "    return cart", "", "", "def total(cart):", "    amount = 0", "    for name, price in cart:", "        amount += price", "    return amount", "", "", "asha = add_item(\"tea\", 20)", "ravi = add_item(\"cake\", 80)", "ravi_pays = total(ravi)", "print(\"Ravi bought one cake for 80 and pays\", ravi_pays)", ""], "variables": [{"value": "[('tea', 20)]", "origin": 5, "how": "returned", "reads": null}, {"value": "'tea'", "origin": 3, "how": "argument", "reads": []}, {"value": "20", "origin": 3, "how": "argument", "reads": []}, {"value": "[]", "origin": 3, "how": "argument", "reads": []}, {"value": "[('tea', 20)]", "origin": 4, "how": "changed", "reads": null}, {"value": "[('tea', 20)]", "origin": 3, "how": "set", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 9, "how": "returned", "reads": null}, {"value": "'cake'", "origin": 7, "how": "argument", "reads": []}, {"value": "80", "origin": 7, "how": "argument", "reads": []}, {"value": "[('tea', 20)]", "origin": 7, "how": "argument", "reads": []}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 8, "how": "changed", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 7, "how": "set", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 7, "how": "changed", "reads": null}, {"value": "100", "origin": 18, "how": "returned", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 11, "how": "argument", "reads": ["ravi"]}, {"value": "0", "origin": 12, "how": "set", "reads": null}, {"value": "'tea'", "origin": 13, "how": "set", "reads": null}, {"value": "20", "origin": 13, "how": "set", "reads": null}, {"value": "20", "origin": 14, "how": "set", "reads": null}, {"value": "'cake'", "origin": 15, "how": "set", "reads": null}, {"value": "80", "origin": 15, "how": "set", "reads": null}, {"value": "100", "origin": 16, "how": "set", "reads": null}, {"value": "100", "origin": 11, "how": "set", "reads": null}], "steps": [{"kind": "line", "name": "\u003cmodule>", "line": 1, "vars": {}, "direct": "", "reads": [], "objects": []}, {"kind": "line", "name": "\u003cmodule>", "line": 4, "vars": {}, "direct": "", "reads": [], "objects": []}, {"kind": "line", "name": "\u003cmodule>", "line": 9, "vars": {}, "direct": "", "reads": [], "objects": []}, {"kind": "line", "name": "\u003cmodule>", "line": 16, "vars": {"add_item() at step 6": 0}, "direct": "add_item()", "reads": ["add_item", "add_item()"], "objects": []}, {"kind": "line", "name": "add_item", "line": 5, "vars": {"name": 1, "price": 2, "cart": 3}, "direct": "", "reads": ["cart.append", "name", "price", "append()"], "objects": []}, {"kind": "line", "name": "add_item", "line": 6, "vars": {"name": 1, "price": 2, "cart": 4}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "return", "name": "add_item", "line": 6, "vars": {"name": 1, "price": 2, "cart": 4}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "line", "name": "\u003cmodule>", "line": 17, "vars": {"asha": 5, "add_item() at step 10": 6}, "direct": "add_item()", "reads": ["add_item", "add_item()"], "objects": []}, {"kind": "line", "name": "add_item", "line": 5, "vars": {"name": 7, "price": 8, "cart": 9}, "direct": "", "reads": ["cart.append", "name", "price", "append()"], "objects": []}, {"kind": "line", "name": "add_item", "line": 6, "vars": {"name": 7, "price": 8, "cart": 10}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "return", "name": "add_item", "line": 6, "vars": {"name": 7, "price": 8, "cart": 10}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "line", "name": "\u003cmodule>", "line": 18, "vars": {"ravi": 11, "asha": 12, "total() at step 19": 13}, "direct": "total()", "reads": ["total", "ravi", "total()"], "objects": []}, {"kind": "line", "name": "total", "line": 10, "vars": {"cart": 14}, "direct": "", "reads": [], "objects": []}, {"kind": "line", "name": "total", "line": 11, "vars": {"cart": 14, "amount": 15}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "line", "name": "total", "line": 12, "vars": {"cart": 14, "amount": 15, "name": 16, "price": 17}, "direct": "", "reads": ["price", "amount"], "objects": []}, {"kind": "line", "name": "total", "line": 11, "vars": {"cart": 14, "amount": 18, "name": 16, "price": 17}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "line", "name": "total", "line": 12, "vars": {"cart": 14, "amount": 18, "name": 19, "price": 20}, "direct": "", "reads": ["price", "amount"], "objects": []}, {"kind": "line", "name": "total", "line": 11, "vars": {"cart": 14, "amount": 21, "name": 19, "price": 20}, "direct": "", "reads": ["cart"], "objects": []}, {"kind": "line", "name": "total", "line": 13, "vars": {"cart": 14, "amount": 21, "name": 19, "price": 20}, "direct": "", "reads": ["amount"], "objects": []}, {"kind": "return", "name": "total", "line": 13, "vars": {"cart": 14, "amount": 21, "name": 19, "price": 20}, "direct": "", "reads": ["amount"], "objects": []}, {"kind": "line", "name": "\u003cmodule>", "line": 19, "vars": {"ravi_pays": 22, "asha": 12, "ravi": 11}, "direct": "", "reads": ["print", "ravi_pays", "print()"], "objects": []}, {"kind": "return", "name": "\u003cmodule>", "line": 19, "vars": {"ravi_pays": 22, "asha": 12, "ravi": 11}, "direct": "", "reads": ["print", "ravi_pays", "print()"], "objects": []}], "start": 21, "oldest": 0}</script>
+<script type="application/json" id="recording">{"headline": "Finished, no error", "lines": ["\"\"\"Adds up two shopping carts. It does not crash, but the second total is wrong.\"\"\"", "", "", "def add_item(name, price, cart=[]):", "    cart.append((name, price))", "    return cart", "", "", "def total(cart):", "    amount = 0", "    for name, price in cart:", "        amount += price", "    return amount", "", "", "asha = add_item(\"tea\", 20)", "ravi = add_item(\"cake\", 80)", "ravi_pays = total(ravi)", "print(\"Ravi bought one cake for 80 and pays\", ravi_pays)", ""], "variables": [{"value": "[('tea', 20)]", "origin": 5, "how": "returned", "reads": null}, {"value": "'tea'", "origin": 3, "how": "argument", "reads": []}, {"value": "20", "origin": 3, "how": "argument", "reads": []}, {"value": "[]", "origin": 3, "how": "argument", "reads": []}, {"value": "[('tea', 20)]", "origin": 4, "how": "changed", "reads": null}, {"value": "[('tea', 20)]", "origin": 3, "how": "set", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 9, "how": "returned", "reads": null}, {"value": "'cake'", "origin": 7, "how": "argument", "reads": []}, {"value": "80", "origin": 7, "how": "argument", "reads": []}, {"value": "[('tea', 20)]", "origin": 7, "how": "argument", "reads": []}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 8, "how": "changed", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 7, "how": "set", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 7, "how": "changed", "reads": null}, {"value": "100", "origin": 18, "how": "returned", "reads": null}, {"value": "[('tea', 20), ('cake', 80)]", "origin": 11, "how": "argument", "reads": ["ravi"]}, {"value": "0", "origin": 12, "how": "set", "reads": null}, {"value": "'tea'", "origin": 13, "how": "set", "reads": null}, {"value": "20", "origin": 13, "how": "set", "reads": null}, {"value": "20", "origin": 14, "how": "set", "reads": null}, {"value": "'cake'", "origin": 15, "how": "set", "reads": null}, {"value": "80", "origin": 15, "how": "set", "reads": null}, {"value": "100", "origin": 16, "how": "set", "reads": null}, {"value": "100", "origin": 11, "how": "set", "reads": null}], "steps": [{"name": "\u003cmodule>", "line": 1, "vars": {}, "direct": "", "reads": [], "objects": []}, {"name": "\u003cmodule>", "line": 4, "vars": {}, "direct": "", "reads": [], "objects": []}, {"name": "\u003cmodule>", "line": 9, "vars": {}, "direct": "", "reads": [], "objects": []}, {"name": "\u003cmodule>", "line": 16, "vars": {"add_item() at step 6": 0}, "direct": "add_item()", "reads": ["add_item", "add_item()"], "objects": []}, {"name": "add_item", "line": 5, "vars": {"name": 1, "price": 2, "cart": 3}, "direct": "", "reads": ["cart.append", "name", "price", "append()"], "objects": []}, {"name": "add_item", "line": 6, "vars": {"name": 1, "price": 2, "cart": 4}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "add_item", "line": 6, "vars": {"name": 1, "price": 2, "cart": 4}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "\u003cmodule>", "line": 17, "vars": {"asha": 5, "add_item() at step 10": 6}, "direct": "add_item()", "reads": ["add_item", "add_item()"], "objects": []}, {"name": "add_item", "line": 5, "vars": {"name": 7, "price": 8, "cart": 9}, "direct": "", "reads": ["cart.append", "name", "price", "append()"], "objects": []}, {"name": "add_item", "line": 6, "vars": {"name": 7, "price": 8, "cart": 10}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "add_item", "line": 6, "vars": {"name": 7, "price": 8, "cart": 10}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "\u003cmodule>", "line": 18, "vars": {"ravi": 11, "asha": 12, "total() at step 19": 13}, "direct": "total()", "reads": ["total", "ravi", "total()"], "objects": []}, {"name": "total", "line": 10, "vars": {"cart": 14}, "direct": "", "reads": [], "objects": []}, {"name": "total", "line": 11, "vars": {"cart": 14, "amount": 15}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "total", "line": 12, "vars": {"cart": 14, "amount": 15, "name": 16, "price": 17}, "direct": "", "reads": ["price", "amount"], "objects": []}, {"name": "total", "line": 11, "vars": {"cart": 14, "amount": 18, "name": 16, "price": 17}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "total", "line": 12, "vars": {"cart": 14, "amount": 18, "name": 19, "price": 20}, "direct": "", "reads": ["price", "amount"], "objects": []}, {"name": "total", "line": 11, "vars": {"cart": 14, "amount": 21, "name": 19, "price": 20}, "direct": "", "reads": ["cart"], "objects": []}, {"name": "total", "line": 13, "vars": {"cart": 14, "amount": 21, "name": 19, "price": 20}, "direct": "", "reads": ["amount"], "objects": []}, {"name": "total", "line": 13, "vars": {"cart": 14, "amount": 21, "name": 19, "price": 20}, "direct": "", "reads": ["amount"], "objects": []}, {"name": "\u003cmodule>", "line": 19, "vars": {"ravi_pays": 22, "asha": 12, "ravi": 11}, "direct": "", "reads": ["print", "ravi_pays", "print()"], "objects": []}, {"name": "\u003cmodule>", "line": 19, "vars": {"ravi_pays": 22, "asha": 12, "ravi": 11}, "direct": "", "reads": ["print", "ravi_pays", "print()"], "objects": []}], "start": 21, "oldest": 0}</script>
 <script>const byId = id => document.getElementById(id);
 const data = JSON.parse(byId("recording").textContent);
 const stepAt = number => data.steps[number - data.oldest]; // undefined if unknown or too old
@@ -23,45 +23,47 @@ const WHY = {
   set: "This line set it.",
   argument: "This call passed it in, or left it at its default.",
   unclear: "This call passed it in, but from which part of the line is not certain.",
-  changed: "It changed while this line ran.",
+  changed: "It changed, or may have been set, while this line ran.",
   returned: "The function gave it back here.",
   ended: "The function ended here without a return, so Python gave back None.",
 };
 
 // Uses textContent and never innerHTML, because the script's own text may contain HTML.
-const make = (tag, textContent, onclick) =>
-  Object.assign(document.createElement(tag), { textContent, onclick });
+const make = (tag, textContent, onclick) => Object.assign(document.createElement(tag), { textContent, onclick });
 const valueButton = item => make("button", `${item.name} = ${item.value}`, () => showChain(item));
 
-/** The variables of a step as it starts, plus "name()" for the result of each call that it made. */
+/** The variables of a step as it starts, plus "name() at step 5" for the result of each call that it made. */
 const valuesOf = step => Object.entries(step.vars).map(([name, index]) =>
   ({ name, word: name.split(" ")[0], ...data.variables[index] }));
 
 /** One link of the chain: the step a value came from, what went into it, and which to follow. */
 function explain(item) {
   const source = stepAt(item.origin);
-  if (!source) return { why: "It was set outside the part that Backstory recorded.", inputs: [] };
+  if (!source) return { why: "It was set outside the part that Backstory recorded. The trail ends here.", inputs: [] };
   // If the origin of `item.price` is not known, `item` is the input.
   const reads = (item.reads || source.reads).map(name => name in source.vars ? name : name.split(".")[0]);
-  // `item.price = 5` can fail or change `item`. That depends on `item`, but the new price does not.
-  if (!item.how || item.how === "changed") reads.push(...source.objects);
+  // A crash or a change in `item.price = 5` depends on `item`, but the new price does not.
+  if (!item.how || item.how === "changed") reads.push(item.name, ...source.objects);
   // Without its own list, a value also depends on calls that the line hides, as in a property.
   const inputs = valuesOf(source).filter(({ word }) => reads.includes(word) || !item.reads && word.endsWith("()"));
   const direct = inputs.filter(({ word, value }) => word === source.direct && value === item.value);
   // Follow only when there is no choice to make. A change in place does not show what caused it.
   const next = item.how !== "changed" && [direct, inputs].find(list => list.length === 1)?.[0];
-  return { source, why: WHY[item.how === "argument" && !item.reads ? "unclear" : item.how], inputs, next };
+  const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
+  return { source, why: WHY[item.how] + (next ? "" : ending), inputs, next };
 }
 
 function showChain(item) {
   byId("chain").replaceChildren();
+  for (const line of byId("code").children) line.dataset.links = "";
   while (item) {
     const { source, why, inputs, next } = explain(item), { origin } = item, row = make("li", "");
-    const ending = inputs.length ? " Pick a value to go on:" : " The trail ends here.";
-    row.append(make("strong", `${item.name} = ${item.value}`), make("div", next ? why : why + ending));
+    row.append(make("strong", `${item.name} = ${item.value}`), make("div", why));
     if (source) row.append(make("button", `${source.line}: ${data.lines[source.line - 1]}`, () => show(origin)));
     row.append(...inputs.filter(input => input !== next).map(valueButton));
     byId("chain").append(row);
+    // Marks the line in the code with the number of this link.
+    if (source) byId("code").children[source.line - 1].dataset.links += ` ${byId("chain").children.length}`;
     item = next;
   }
 }
@@ -72,7 +74,7 @@ function show(number) {
   slider.value = number;
   for (const row of rows) row.className = row === line ? "now" : "";
   byId("code").scrollTop = line.offsetTop - byId("code").clientHeight / 2;
-  byId("place").textContent = `Step ${number + 1}: ${step.kind} in ${step.name}, line ${step.line}`;
+  byId("place").textContent = `Step ${number + 1}: line ${step.line} in ${step.name}`;
   byId("values").replaceChildren(...valuesOf(step).map(valueButton));
 }
 
